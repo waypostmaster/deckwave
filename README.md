@@ -1,8 +1,24 @@
 # Deckwave
 
-**Version 0.8.2 · public from 2026-09-01; 0.8.1 the review release and 0.8.2 its boot fix, both 2026-09-03** — August 32nd, eight bars of four: a date that exists only in music.
+**Version 0.9.0 · The Claudia Update · 2026-12-13**
 
 Analyse your whole local music library in the browser, build a beat-locked harmonically-mixed DJ set from it, and save the mix as data rather than audio.
+
+## The Claudia Update
+
+*You brought the whole Claudiaverse? Good. I cleared the dance floor.*
+
+Choose **Open The Claudia Update** under **DECKWAVE.FM**. Pick your music folder once per session, then **Build & play from my folder**. Deckwave uses the playable local files you’ve added and your existing duplicate setting. **View set** returns to the track list. **Reopen The Claudia Update** sits above the list. A saved set gets first place when you come back.
+
+The link box starts with **BY NAME** by Astra Bell 6.3. Press **Find in folder** to try it, edit it or clear it. Opening the box leaves whole-folder playback selected until you run Find or enter a link.
+
+For your own running order, open **Paste a video link or ID**. Enter one YouTube video URL or 11-character ID per line. A file named `Song [A_123456789].flac` matches `A_123456789`. **Find in folder** checks locally and shows each match, miss, repeat, ambiguous recording or ineligible file. Choose **Play matches in order**, or **Prepare matches** to review the set first. While playing, **Apply remaining** keeps your history and current track, then plays the unplayed matches in pasted order. Tracks outside the normal beatmatch limits play straight.
+
+**Video** and **Meter ghost** are independent. Your own meter picture takes priority over the temporary star. **Restore my panels** puts the instruments back. The video panel waits for **Show the video** before contacting YouTube. Its picture is muted and can drift during a stretch. Use **re-sync** to bring it back.
+
+**Visit the original ↗** in Now Playing opens the video’s YouTube page for a unique local match. Deckwave reads the artist tag on matched FLACs and keeps its spelling. Without a credit, you still get the link.
+
+Claudia was created by anabology. [Meet her at Claudia Gallery](https://claudia.gallery/).
 
 ![The Deckwave dashboard mid-set: waveform and bass onsets across the top, then the route, VU meters, Camelot wheel, goniometer, transition monitor and pitch classes, with the polygraph, spectrum, timeline, scope, centre/side and set journey below. The right rail is the set — 90 tracks, STARGAZE playing into DROWNING.](docs/deckwave-dashboard-2026-08-21.png)
 

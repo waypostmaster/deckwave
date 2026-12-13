@@ -1,0 +1,114 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Deckwave video — the picture for the track on the deck</title>
+<!--
+  A Deckwave EXTENSION (zero core changes). Serve the tree and open
+      http://localhost:8777/extensions/video/
+
+  The deck on the right plays the SOUND from your own files, exactly as
+  always. The frame on the left shows the YouTube video of whichever track
+  the deck says is playing, MUTED, and keeps it near the deck's position.
+
+  It needs tracks whose file names end with the video id in square brackets,
+  as files fetched from YouTube have:  "Some Title [abcdefghijk].mp3".
+  A track without one plays as normal with no picture.
+
+  NOTHING IS LOADED FROM YOUTUBE UNTIL YOU PRESS THE BUTTON. After that,
+  YouTube sees you, as it does on any page that embeds a video. Deckwave's
+  own page still counts nothing.
+
+  The picture is not locked to the sound. YouTube's player runs at fixed
+  speeds and the deck stretches tracks by small amounts, so the picture
+  drifts and is put back by seeking; the strip under it says by how much.
+  The two numbers that govern that (DWVIDEO.maxDriftSec, minSeekGapSec) were
+  chosen, not measured.
+
+  LIKE OR SUBSCRIBE: an embedded player cannot do either. The button
+  "open on YouTube to like or subscribe" opens the video's own page in a
+  new tab, where you are signed in. "player controls" shows the embedded
+  player's own bar (quality, captions).
+
+  WORDS: while a track's video is showing, its words are shown under it if
+  this machine has them at lyrics/<videoId>.json (a folder the repository
+  ignores; nothing ships in it). Hide the video and the words go too.
+
+  tools/check-video.js is the harness. assets/deckwave-video.js is the
+  whole logic (it was video-app.js here until ledger 172, and moved so the
+  main page's `video` panel runs the same code); this file is the shell.
+-->
+<style>
+  /* no page scrollbars: the page is exactly the window, borders are counted inside each box, and only the left
+     column scrolls (thinly) if the window is too short for it. The deck keeps its own scrolling inside its frame. */
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{overflow:hidden;height:100%}
+  body{margin:0;background:#04010f;color:#d9d2ff;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;display:grid;grid-template-rows:auto 1fr;height:100vh}
+  header{padding:10px 14px;border-bottom:1px solid #22125c;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  header b{color:#22e8ff;letter-spacing:.06em;margin-right:auto}
+  button{font:inherit;color:inherit;background:#110838;border:1px solid #2b1a6a;border-radius:4px;padding:8px 12px;cursor:pointer;min-height:40px}
+  button:hover,button:focus-visible{border-color:#7b5cff}
+  main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:0}
+  @media (max-width:900px){main{grid-template-columns:1fr;grid-template-rows:auto 1fr}}
+  #side{display:flex;flex-direction:column;min-height:0;min-width:0;background:#070313;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#2b1a6a transparent}
+  #stage{aspect-ratio:16/9;flex:none;background:#000;display:flex;align-items:center;justify-content:center;text-align:center;color:#a99fd6;padding:0}
+  #stage p{max-width:34em;padding:16px;margin:0}
+  #stage iframe{width:100%;height:100%;border:0;display:block}
+  #status{margin:0;padding:10px 14px;display:grid;gap:4px;font-size:13px}
+  #status div{display:grid;grid-template-columns:11em minmax(0,1fr);gap:10px}
+  #status dt{color:#8f83c4}#status dd{margin:0;overflow-wrap:anywhere}
+  #what{padding:0 14px 12px;color:#a99fd6;font-size:13px}
+  #words{padding:16px 18px 8px;min-height:9em;text-align:center;background:#0b0620;border-top:1px solid #22125c;border-bottom:1px solid #22125c}
+  #wnow{font:700 clamp(24px,3.1vw,44px)/1.22 system-ui,'Segoe UI',sans-serif;color:#ffffff;min-height:2.44em;overflow-wrap:anywhere;text-wrap:balance}
+  #wnext{font:400 clamp(15px,1.5vw,20px)/1.3 system-ui,'Segoe UI',sans-serif;color:#a99fd6;min-height:1.4em;margin-top:8px;overflow-wrap:anywhere}
+  #wnote{color:#8f83c4;font-size:12px}
+  #link{color:#d9d2ff;user-select:all}
+  iframe#dw{display:block;width:100%;height:100%;border:0;border-left:1px solid #22125c;min-height:0}
+  @media (max-width:900px){iframe#dw{min-height:60vh}html,body{overflow:auto;height:auto}}
+</style>
+
+<header>
+  <b>DECKWAVE VIDEO</b>
+  <button id="arm" aria-pressed="false">show the video (this contacts YouTube)</button>
+  <button id="resync" title="Puts the picture at the deck's position right now. If the player has stopped answering, it is reloaded.">re-sync the picture</button>
+  <button id="later" title="Show the picture a little later in the track. Use when the picture is behind the sound.">picture +0.05 s</button>
+  <button id="earlier" title="Show the picture a little earlier in the track. Use when the picture is ahead of the sound.">picture −0.05 s</button>
+  <button id="ctl" aria-pressed="false" title="Show the YouTube player's own bar: title, quality, captions. If you unmute it there you will hear the track twice.">player controls: off</button>
+  <button id="yt" title="Opens this video's page on YouTube in a new tab, at the deck's position. You are signed in there, so you can like it or subscribe.">open on YouTube to like or subscribe</button>
+  <button id="copy">copy the video's link</button>
+</header>
+<main>
+  <section id="side" aria-label="The video for the playing track">
+    <div id="stage"><p>No video is loaded and YouTube has not been contacted. Press <b>show the video</b> to load the muted picture for the track the deck is playing. The sound stays Deckwave's.</p></div>
+    <div id="words" aria-live="off"><div id="wnow"></div><div id="wnext"></div><div id="wnote"></div></div>
+    <dl id="status"></dl>
+    <div id="what">Muted picture from YouTube; sound from your own files through Deckwave. The picture is kept near the deck, not locked to it: it jumps when it is put back. Link: <span id="link"></span></div>
+  </section>
+  <iframe id="dw" src="../../index.html" title="Deckwave"></iframe>
+</main>
+
+<script src="../../assets/deckwave-video.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+DWVIDEO.mount({ stage: $('stage'), status: $('status'), link: $('link'), deck: $('dw'), words: { now: $('wnow'), next: $('wnext'), note: $('wnote') } });
+$('arm').onclick = () => {
+  const on = !DWVIDEO.armed;
+  if (on) DWVIDEO.arm(); else { DWVIDEO.disarm(); $('stage').innerHTML = '<p>The video is off and its frame is removed. Nothing more is asked of YouTube.</p>'; }
+  $('arm').setAttribute('aria-pressed', String(on));
+  $('arm').textContent = on ? 'hide the video' : 'show the video (this contacts YouTube)';
+};
+/* the listener's own correction, for sound that reaches the ear late; this page cannot measure that */
+$('later').onclick = () => { DWVIDEO.offsetSec = DWVIDEO.offsetSec + 0.05; };
+$('earlier').onclick = () => { DWVIDEO.offsetSec = DWVIDEO.offsetSec - 0.05; };
+$('resync').onclick = () => { const said = DWVIDEO.resync(); $('resync').textContent = said; setTimeout(() => { $('resync').textContent = 're-sync the picture'; }, 2200); };
+$('ctl').onclick = () => { DWVIDEO.controls = !DWVIDEO.controls; $('ctl').setAttribute('aria-pressed', String(DWVIDEO.controls)); $('ctl').textContent = 'player controls: ' + (DWVIDEO.controls ? 'on' : 'off'); };
+/* the ONE place this page opens another site: on this click, to YouTube, with no handle back */
+$('yt').onclick = () => { const u = DWVIDEO.watchNow(); if (u) window.open(u, '_blank', 'noopener,noreferrer'); else { $('yt').textContent = 'nothing with a video is playing'; setTimeout(() => { $('yt').textContent = 'open on YouTube to like or subscribe'; }, 1800); } };
+/* read-only surfaces never navigate: the link is copied, not followed */
+$('copy').onclick = async () => {
+  const t = $('link').textContent;
+  if (!t) return;
+  try { await navigator.clipboard.writeText(t); $('copy').textContent = 'copied'; } catch (e) { $('copy').textContent = 'select the link below and copy it'; }
+  setTimeout(() => { $('copy').textContent = 'copy the video’s link'; }, 1800);
+};
+</script>

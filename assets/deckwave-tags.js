@@ -8,9 +8,8 @@
    string lengths and walk off the end of the buffer. `getUint32(q, true)`
    — the `true` is not optional.
 
-   Lazy by design: tags are fetched on demand for the current and next track
-   and cached by record id, so an already-analysed corpus needs no rescan.
-   The next track is prefetched so its title is ready before the blend.  */
+   The Claudia plate reads only the current matched local file, on demand.
+   The optional forRecord() cache is separate from the analysis cache. */
 
 window.DWTAGS = (function () {
 'use strict';
@@ -30,12 +29,16 @@ async function read(file, maxBytes) {
     p += 4;
 
     if (type === 4) {                                   /* VORBIS_COMMENT */
+      const end = p + len;
+      if (end > u.length || len < 8) return null;
       let q = p;
       const vlen = v.getUint32(q, true); q += 4 + vlen;  /* LITTLE-endian */
+      if (q + 4 > end) return null;
       const n = v.getUint32(q, true); q += 4;
-      for (let i = 0; i < n && q + 4 <= u.length; i++) {
+      for (let i = 0; i < n; i++) {
+        if (q + 4 > end) return null;
         const l = v.getUint32(q, true); q += 4;
-        if (q + l > u.length) break;
+        if (q + l > end) return null;
         const s = dec.decode(u.subarray(q, q + l)); q += l;
         const eq = s.indexOf('='); if (eq < 1) continue;
         const k = s.slice(0, eq).toUpperCase(), val = s.slice(eq + 1);

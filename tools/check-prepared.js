@@ -16,6 +16,106 @@ function rig() {
   return r;
 }
 const tune = (name, bpm = 120) => ({ ...track(name, bpm), id: name, _locked: true });
+async function checksForClaudia() {
+  /* Real modules, synthetic folder. A remote twin must neither displace a
+     local recording nor make a link or a playable folder by itself. */
+  const sb = { window: {}, URL, TextDecoder };
+  for (const file of ['deckwave','deckwave-nav','deckwave-nav-commit','deckwave-video','deckwave-tags','deckwave-claudia']) {
+    const path = 'assets/' + file + '.js';
+    if (fs.existsSync(path)) vm.runInNewContext(fs.readFileSync(path, 'utf8'), sb, {filename:path});
+  }
+  const {DW:dw, DWCLAUDIA:c, DWVIDEO:v} = sb.window;
+  const put = (name, bpm, extra={}) => {
+    const f = { name:name+'.wav', size:dw.corpus.length+1, url:extra.url };
+    dw.LIB.add(f);
+    const t = { name, id:dw.LIB.id(f), bpm, dur:180, conf:4, energy:.4,
+      beats:Array.from({length:256},(_,j)=>j*60/bpm), ...extra };
+    dw.corpus.push(t); return t;
+  };
+  const near = put('Near [N_123456789]',122), far = put('Far [F-123456789]',160);
+  const first = put('First [A_123456789]',120,{artist:'maKEr'}), grid = put('Grid [G_123456789]',122,{beats:[]});
+  put('Cut [C_123456789]',120,{dur:30});
+  put('Remote [R_123456789]',110,{url:'https://example.invalid/song'});
+  put('Remote [A_123456789]',125,{url:'https://example.invalid/twin'});
+  const local = dw.prepare({localOnly:true, dedupe:false});
+  ok('Build & play is local even with remote tracks in the corpus',local.length===4 && !local.some(t=>t.url),local.map(t=>t.name));
+  ok('the Claudia module loads without a document or network',!!c,{loaded:!!c});
+  if (c) {
+    const box = {value:''};
+    const entry = c.entry?.(box);
+    ok('BY NAME is editable, searchable and leaves the whole folder selected until Find',
+      !!entry && box.value==='https://youtu.be/s8Fh_LgNX3A' && !entry.useList && c.parse(box.value)==='s8Fh_LgNX3A' && !v.armed,box);
+    if (entry) {
+      entry.find();
+      ok('Find selects the example without a typing gesture',entry.useList,box);
+      box.value='N_123456789'; entry.edited();
+      ok('an edit selects the list and keeps the listener’s own text',entry.useList && box.value==='N_123456789',box);
+      box.value=''; entry.edited();
+      ok('Clear restores the folder path and leaves an empty field',!entry.useList && !box.value,box);
+    }
+    const welcome = fs.readFileSync('assets/deckwave-claudia.js','utf8');
+    ok('the closed set column has its own labelled path back to the welcome',
+      source.includes('id="cReopen" aria-controls="cRoom">Reopen The Claudia Update') &&
+      welcome.includes("$('cReopen').onclick") && welcome.includes("toggle.setAttribute('aria-expanded', 'false')"),
+      {button:source.includes('cReopen')});
+    const good = ['https://youtube.com/watch?v=A_123456789&t=60','https://youtu.be/A_123456789?si=x',
+      'https://music.youtube.com/watch?v=A_123456789','https://m.youtube.com/shorts/A_123456789',
+      'https://www.youtube-nocookie.com/embed/A_123456789','https://youtube.com/live/A_123456789','A_123456789'];
+    const bad = ['javascript:alert(1)','https://youtube.com.example.com/watch?v=A_123456789','https://youtube.com@evil.test/watch?v=A_123456789',
+      'https://example.test/A_123456789','https://youtu.be/A_1234567890','https://www.youtube.com/playlist?list=A_123456789',
+      'https://youtu.be/A_123456789/extra','https://youtube.com/watch?v=A_123456789&v=N_123456789'];
+    ok('links and bare IDs preserve case and ignore time/query extras',good.every(s=>c.parse(s)==='A_123456789'),good.map(c.parse));
+    ok('lookalike hosts, duplicate v, malformed IDs and playlists are refused',bad.every(s=>!c.parse(s)),bad.map(c.parse));
+    const result = c.match([good[0],'','F-123456789','G_123456789','N_123456789',good[1],'a_123456789','R_123456789','C_123456789',bad[0]].join('\r\n'));
+    const set = result.set, rows = result.rows;
+    ok('local list keeps pasted order despite a closer second candidate',set.mode==='links' && set.map(t=>t.id).join() === [first,far,grid,near].map(t=>t.id).join(),set.map(t=>t.name));
+    ok('the grid and reach gates still mark straight tracks and the grid cannot steer',set[0]._stretch===1 && !set[0]._unlocked &&
+       set.slice(1).map(t=>t._unlockReason).join()==='reach,grid,reach' && set[3]._tempoAt===160,set.map(t=>[t._unlockReason,t._tempoAt]));
+    ok('line numbers and every skipped reason survive blanks, case, remote and short tracks',
+      rows.slice(4).map(r=>r.line+'-'+r.reason).join()==='6-repeat,7-missing,8-missing,9-ineligible,10-invalid',rows.slice(4));
+    ok('matching does not stamp a plan on originals or arm the player',!dw.corpus.some(t=>t._stretch || t._tempoAt) && !v.armed,{armed:v.armed});
+    const unsteady = c.match('G_123456789\nN_123456789',true).set;
+    ok('an unreliable opener is straight and the next reachable match stays locked',
+      unsteady[0]._unlockReason==='grid' && !unsteady[1]._unlocked && unsteady[1]._stretch===1 && !grid._locked && !grid._stretch,unsteady.map(t=>[t._unlockReason,t._stretch]));
+    const pulse = {now:first,hit:true,state:{ctx:'running',live:1}};
+    ok('only a detected hit with a running deck can light a local match',
+      c.onset(pulse,false) && !c.onset({...pulse,hit:false},false) && !c.onset({...pulse,now:null},false)
+      && !c.onset({...pulse,state:{ctx:'suspended',live:1}},false) && !c.onset(pulse,true),{track:first.id});
+    const credit=c.credit(first);
+    ok('the original follows local identity and exact artist case, no guessed creator',
+      credit.href===v.watchUrl('A_123456789') && credit.artist==='maKEr' && !credit.creator && !c.credit(near).artist && !c.credit({...first,id:'fake'}),credit);
+    put('Twin [A_123456789]',120);
+    const amb = c.match(good[0]);
+    ok('two local versions refuse the match and link',!amb.set.length && amb.rows[0].reason==='ambiguous' && !c.credit(first),amb.rows);
+    dw.LIB.files.delete(near.id);
+    ok('a detached recording is missing even if its analysis remains',!c.match('N_123456789').set.length && !c.credit(near),{id:near.id});
+    /* A FLAC metadata header is big endian, the ARTIST field length little
+       endian. The second file is deliberately truncated inside the field. */
+    const field = Buffer.from('ARTIST=FlOor α'), body = Buffer.concat([Buffer.from([0,0,0,0,1,0,0,0,field.length,0,0,0]),field]);
+    const head = Buffer.concat([Buffer.from('fLaC'),Buffer.from([0x84,0,0,body.length]),body]);
+    const audio = dw.LIB.find(far);
+    let reads=0;
+    audio.name='Far [F-123456789].flac';
+    audio.slice=()=>{ reads++; return new Blob([head]); };
+    const artist=await c.taggedArtist(far);
+    ok('local FLAC ARTIST reaches the plate with spelling intact', artist==='FlOor α' && reads===1,{artist,reads});
+    audio.slice=()=>new Blob([head.subarray(0,15)]);
+    ok('a damaged FLAC tag leaves the original link usable',!(await c.taggedArtist(far)) && !!c.credit(far).href,{id:far.id});
+    audio.url='https://example.invalid/track.flac';
+    audio.slice=()=>{ reads++; throw Error('no remote slice'); };
+    ok('a remote FLAC never gets opened for a credit',!(await c.taggedArtist(far)) && reads===1,{reads});
+  }
+  for (const mode of ['all','links']) {
+    const r=rig(), a=tune('heard');
+    await r.player.play([a,tune('next')]); await flush();
+    const candidate=[tune('heard'),tune('far',160),tune('near',122)]; candidate.mode=mode;
+    r.sets.prepare(candidate); await r.sets.apply(); await flush();
+    const names=r.sets.current.map(t=>t.name).join();
+    ok('Apply remaining keeps history and '+(mode==='all'?'ordinary tempo routing':mode+' order'),
+      names===(mode==='all'?'heard,near,far':'heard,far,near'),{mode,names});
+    r.player.stop();
+  }
+}
 async function checksForSession() {
   ok('dashboard owns a prepared-set transaction', !!factory, { factory: !!factory });
   if (!factory) return;
@@ -239,6 +339,7 @@ async function checksForResume() {
 (async () => {
   try { checksForSource(); } catch (e) { ok('source checks complete', false, e.stack); }
   try { await checksForSession(); } catch (e) { ok('session checks complete', false, e.stack); }
+  try { await checksForClaudia(); } catch (e) { ok('Claudia checks complete', false, e.stack); }
   try { checksForDiscardButton(); } catch (e) { ok('discard button checks complete', false, e.stack); }
   try { await checksForResume(); } catch (e) { ok('resume checks complete', false, e.stack); }
   console.log('\n' + (fails ? fails + ' FAILED' : 'all passed') + ' of ' + checks + ' checks');

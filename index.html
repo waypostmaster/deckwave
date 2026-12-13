@@ -46,14 +46,9 @@
 <script src="assets/deckwave-listen.js"></script>
 <script src="assets/deckwave-panels.js"></script>
 <script src="assets/deckwave-messages.js"></script>
-<!-- deckwave-visuals.js (DWV) and deckwave-tags.js (DWTAGS) are NOT loaded
-     here. Both were shipped on every page and called by nothing — DWTAGS was
-     even in the boot gate below, so a page could refuse to start over a
-     module no code reaches (ROADMAP R7b, review 2026-09-01). The files stay
-     in the tree: DWV is the design system's component source
-     (design-system/build.py inlines it into sixteen generated pages) and
-     DWTAGS is the FLAC tag reader R7b will wire up. When either gets a
-     caller, its tag comes back here AND its global goes into `need`. -->
+<!-- The Claudia Update uses the FLAC reader for the current local artist.
+     DWV stays in the design system, with no caller here. -->
+<script src="assets/deckwave-tags.js"></script>
 <script src="assets/deckwave-nowplaying.js"></script>
 <script src="assets/deckwave-sprites.js"></script>
 <script src="assets/deckwave-cache.js"></script>
@@ -77,12 +72,18 @@
 <script src="assets/panel-wayposts.js"></script>
 <script src="assets/panel-centre.js"></script>
 <script src="assets/panel-route.js"></script>
+<!-- the video panel (ledger 172): DWVIDEO is the sync code the video
+     extension also loads; loading it does nothing until a cell takes the
+     panel, and nothing is asked of YouTube until its button is pressed -->
+<script src="assets/deckwave-video.js"></script>
+<script src="assets/panel-video.js"></script>
+<script src="assets/deckwave-claudia.js"></script>
 
 <script>
 (function () {
   const boot = document.getElementById('boot');
   /* EVERY global this page loads SYNCHRONOUSLY above, and nothing else.
-     It used to list DWTAGS — a module with zero callers, so the page could
+     It used to list DWTAGS when it had zero callers, so the page could
      refuse to start over something it never used — while omitting six that
      it does use (DWPHRASE, DWLIBRE, DWPHONE, DWPOPOUT, DWEVENTS, DWRENDER):
      a missing one of those showed no failed-to-load screen, it just made a
@@ -94,7 +95,7 @@
      and is deliberately not here either. */
   const need = ['DW','DWPHRASE','DWFLAC','DWSCORE','DWLISTEN','DWPANELS','DWMSG','DWCACHE',
                 'DWLIBRE','DWPHONE','DWNAV','DWNOWPLAYING','DWSPRITES','DWLOOP','DWPOPOUT',
-                'DWEVENTS','DWRENDER','DWDASH'];
+                'DWEVENTS','DWRENDER','DWDASH','DWVIDEO','DWTAGS','DWCLAUDIA'];
   const missing = need.filter(k => typeof window[k] === 'undefined');
   if (missing.length) {
     boot.innerHTML = '<b>DECKWAVE</b>failed to load: ' + missing.join(', ') +

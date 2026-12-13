@@ -1009,6 +1009,22 @@ handovers, and somewhere to put it that a page reload does not erase.
 stronger claim and would need the same determinism work the score format has
 never had verified.
 
+## R13 — The Claudia Update
+
+**Version 0.9.0 · 2026-12-13 with Astra Bell** (ledger 174).
+
+1. **Video panel** — ledger 172. The idle state and controls were checked in a browser.
+   The muted player still needs a live check. The words stay on the extension page.
+2. **Build & play from my folder** — one pick per session, then one press. Video and
+   meter ghost are independent. The temporary star gives way to a personal picture.
+   Restore my panels returns to the prior layout. The video still requires its own opt-in.
+3. **Paste a video link or ID** — local, case-sensitive matching on the final `[videoId]`.
+   Find in folder shows unmatched and skipped rows. Play or prepare the matches in
+   order. Apply remaining preserves history, the current track and pasted tail order.
+   Now Playing links to the original when one local file matches.
+
+The audio engine, calibration and beat detector are unchanged.
+
 ## Carried debt
 
 Not requested features. Things the 2026-08-17 cold-load session surfaced that

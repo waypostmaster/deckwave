@@ -52,3 +52,6 @@ memory-map.json
 # QA fixture written by tools/preview-prepared.py (ledger 141) - disposable, never product
 tools/qa-prepared.html
 tools/qa-prepared-score.json
+
+# words for the video extension - the listener's own files, per machine, never committed
+lyrics/

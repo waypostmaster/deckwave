@@ -276,6 +276,11 @@ const ANALYSIS_V = 2;
    BPM AND CONFIDENCE WILL CHANGE, because the rhythm extractor now sees the
    whole track instead of 120 seconds of it. That is unavoidable — it is the
    same detector reading more signal — and it is why ANALYSIS_V exists. */
+function DW_failLine(err, dur) {
+  const first = String((err && err.message) || err || 'unknown').split(/\s+at\s|\n/)[0].trim().slice(0, 120) || 'unknown';
+  const len = isFinite(dur) && dur > 0 ? Math.floor(dur / 60) + ' min ' + Math.round(dur % 60) + ' s long' : 'length unknown';
+  return 'the track is ' + len + ' · the analyser stopped with: ' + first;
+}
 async function analyse(file, excerptSec) {
   const id = file.name + '|' + file.size + '|' + (file.lastModified || 0);
   const hit = await DB.get(id);
@@ -340,7 +345,15 @@ async function analyse(file, excerptSec) {
      report, forever (review 2026-09-01 M6, ledger 123). A failed analysis
      is a failure: ingest counts it, warns with the name, and the next load
      tries again. */
-  if (rhythmErr) throw new Error('rhythm extraction failed: ' + ((rhythmErr && rhythmErr.message) || rhythmErr));
+  /* The message names the track's LENGTH and keeps only the first line of
+     the cause (2026-12-11). The WASM abort carries a ten-frame stack trace
+     as its message, which filled the issues list for six hour-long files
+     and said nothing a listener could act on. The length is a fact about
+     the file, printed beside the failure; it is not a limit and nothing is
+     refused on it. Whether length is WHY it failed is not established
+     here: every file seen failing was 53 minutes or longer and the longest
+     seen analysed was 8.5, and that is all that is known. */
+  if (rhythmErr) throw new Error('rhythm extraction failed: ' + DW_failLine(rhythmErr, dur));
 
   /* KEY, RMS AND ZCR STILL USE THE CENTRED EXCERPT, deliberately — see the
      note above this function. */
@@ -853,6 +866,11 @@ const LIB = { dir: null, files: null,
       found = file;
     }
     return found;
+  },
+  /* An analysed RemoteFile still fetches its bytes at decode time. */
+  local(meta) {
+    const file = this.find(meta);
+    return !!file && !file.url;
   },
   async decode(meta, ctx) {
     const f = this.find(meta);
@@ -2639,11 +2657,21 @@ return {
      cut's verdict and the straight mark for a track above it, never the plan.
      check-pool's ledger-137 block is the falsifier. */
   prepare(opts) {
-    classifyPool(corpus, opts).forEach(t => {
+    const input = opts && opts.localOnly ? corpus.filter(t => LIB.local(t)) : corpus;
+    const pool = classifyPool(input, opts);
+    pool.forEach(t => {
       if (t._locked) { delete t._unlocked; delete t._unlockReason; }
       else { t._unlocked = true; t._unlockReason = 'grid'; }
     });
-    return sequence(corpus.map(t => ({ ...t })), opts);
+    /* An explicit running order uses the same pool and grid verdicts,
+       then plans the transitions in DWNAV without picking another order. */
+    if (opts && opts.poolOnly) return pool.map(t => ({ ...t }));
+    return sequence(input.map(t => ({ ...t })), opts);
+  },
+
+  /* Preview eligibility without writing even a grid verdict to a live track. */
+  localPool() {
+    return classifyPool(corpus.filter(t => LIB.local(t)).map(t => ({ ...t })), { dedupe: false });
   },
 
   /* Live setting for what counts as a trustworthy grid. Rebuild to apply.

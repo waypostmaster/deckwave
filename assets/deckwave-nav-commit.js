@@ -108,8 +108,8 @@ window.DWNAV.commit = function (set, opts) {
   };
 };
 
-/* Re-plan the tail of a set from a given position and tempo. Same music,
-   reordered so every transition clears the gate.
+/* Re-plan the tail of a set from a given position and tempo. Usually the
+   gate guides the order. For a pasted list it guides only the transitions.
 
    IT USED TO DROP WHATEVER IT COULD NOT REACH, and the router harness caught
    that still happening after 0.7.0 made sequence() stop discarding: build a
@@ -126,7 +126,7 @@ window.DWNAV.commit = function (set, opts) {
 
    `_locked === undefined` is treated as locked: a set loaded from a score
    predates the classification and its tracks were beatmatched when saved. */
-window.DWNAV.resequenceTail = function (set, fromIdx, startTempo) {
+window.DWNAV.resequenceTail = function (set, fromIdx, startTempo, preserveOrder = false) {
   const DRIFT = this.DRIFT, GATE = this.GATE;
   const cam = (a, b) => (window.DW && window.DW.camScore) ? window.DW.camScore(a, b) : 0.5;
   const gridOK = t => t._locked !== false;
@@ -149,12 +149,20 @@ window.DWNAV.resequenceTail = function (set, fromIdx, startTempo) {
       if (mode === 'reach') T = t.bpm;       /* trustworthy tempo: let it steer */
     }
     out.push(t);
-    pool = pool.filter(x => x !== t);
+    if (!preserveOrder) pool = pool.filter(x => x !== t);
     prev = t;
   };
 
+  const reachable = t => gridOK(t) && Math.abs(T / t.bpm - 1) <= GATE;
+  if (preserveOrder) {
+    for (const t of pool) {
+      t._tempoAt = Math.round(T);
+      take(t, reachable(t) ? 'locked' : gridOK(t) ? 'reach' : 'grid');
+    }
+    pool = [];
+  }
   while (pool.length) {
-    const ok = pool.filter(t => gridOK(t) && Math.abs(T / t.bpm - 1) <= GATE);
+    const ok = pool.filter(reachable);
     if (ok.length) {
       let best = null, bs = -1;
       for (const t of ok) {

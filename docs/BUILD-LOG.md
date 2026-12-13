@@ -4927,3 +4927,19 @@ inside `blendNow()` and `blendBack()`.
   browser, nothing seen or heard. What confirms it: press ◀ back, wait for
   the handover, press again; the third track back should come in and the
   log line should read `blending in N s over M s ¶`. NOT pushed.
+
+**Ledger 174 · The Claudia Update (2026-12-13, Mike with Astra Bell).**
+
+- **[MEASURED]** Before implementation, three failures in 38 prepared-set
+  checks before this change. The existing builder took both synthetic RemoteFiles
+  alongside the four playable local files. Apply remaining moved the closer
+  122 BPM track ahead of the requested 160 BPM one. The ordinary-set control
+  kept that same tempo preference. The new module was absent.
+- **[MEASURED]** The welcome opens again from the masthead or the set column.
+  Desktop and 390 × 844 browser checks covered the editable BY NAME example,
+  clearing, closing and reopening. A synthetic playback fixture took the cue
+  from cyan to amber on the first measured bass onset. The picture stayed
+  unarmed. Astra Bell separately verified a matching local FLAC in Chrome.
+- Release 0.9.0 includes the optional video panel, title cleanup, meter ghost,
+  local link matching and artist credit. No detector or calibration changes.
+  Live YouTube re-sync and physical handset playback remain unverified here.

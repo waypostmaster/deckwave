@@ -547,7 +547,7 @@ function makeSetSession(getDW, getNav) {
       if (!tail.length) throw Error('no unplayed tracks remain in the prepared set');
       /* Reuse the routing gate and its straight-play policy, from the tempo
          that survives cancellation of the old pending deck. */
-      const next = nav.resequenceTail(prefix.concat(tail), idx, dw.planningTempo).set;
+      const next = nav.resequenceTail(prefix.concat(tail), idx, dw.planningTempo, candidate.mode === 'links').set;
       for (const key of ['mode', 'poolSize', 'leftOut', 'phrase']) if (candidate[key] !== undefined) next[key] = candidate[key];
       const failures = next.slice(idx + 1).filter(t => !dw.LIB.find(t))
         .map(t => ({ name: t.name, stage: 'apply', message: 'file missing or ambiguous — reopen its library' }));
@@ -616,7 +616,8 @@ function mount(hostEl) {
 
   const app = document.createElement('div'); app.className = 'app';
   app.innerHTML = `
-   <div class="bar" part="header"><h1>DECKWAVE.FM</h1>
+   <div class="bar" part="header"><div class="station"><h1>DECKWAVE.FM</h1>
+     <button type="button" id="cToggle" aria-expanded="false" aria-controls="cRoom"><i></i><span>Open</span> The Claudia Update</button></div>
      ${[['track','kPos'],['tempo','kBpm'],['key','kKey'],['stretch','kStr'],
         ['bass hits','kHit'],['register','kReg']]
         .map(([l,i]) => `<div class="kv"><u>${l}</u><b id="${i}">-</b></div>`).join('')}
@@ -652,7 +653,9 @@ function mount(hostEl) {
      <div class="strip" style="height:clamp(60px,9vh,110px)"><u data-gl="energy">set arc · energy + tempo across the whole night</u>
        <div class="cw"><canvas id="cArc" part="arc"></canvas></div></div>
    </div>
-   <div class="side"><u id="sideHd">set · stopped</u><div class="list" id="list"></div>
+   <div class="side">
+     <button type="button" id="cReopen" aria-controls="cRoom">Reopen The Claudia Update</button>
+     <u id="sideHd">set · stopped</u><div class="list" id="list"></div>
      <section class="prepared" id="resume" hidden aria-label="Saved set">
        <h2 id="resumeHd">Saved set</h2><p id="resumeNote"></p>
        <div class="prepareActions"><button id="resumeGo">Choose music to resume</button><button id="resumeForget">Forget</button></div>
@@ -737,7 +740,9 @@ function mount(hostEl) {
     $('prepared').hidden = !candidate;
     $('applyPrepared').textContent = active ? 'Apply remaining' : 'Play prepared';
     $('preparedNote').textContent = active
-      ? 'Keeps this track and played history. Replans the remaining prepared tracks from the current tempo; some may play straight.'
+      ? candidate && candidate.mode === 'links'
+        ? 'Keeps this track and history. Unplayed matches follow in pasted order. Some may play straight.'
+        : 'Keeps this track and played history. Replans the remaining prepared tracks from the current tempo; some may play straight.'
       : candidate && candidate.resumeAt
         ? 'Resumes at track ' + (candidate.resumeAt + 1) + ', ' + String(candidate[candidate.resumeAt].name).slice(0, 50) + ', from its first beat. Earlier tracks stay as history.'
         : 'Ready to play. Your current set is kept until playback starts.';
@@ -906,15 +911,16 @@ function mount(hostEl) {
     arc(c, w, h, T) { c.fillStyle = T.bg; c.fillRect(0, 0, w, h);
       if (!set.length) { c.strokeStyle = T.line; c.beginPath(); c.moveTo(0,h/2); c.lineTo(w,h/2); c.stroke(); return; }
       const n = set.length, pad = 3, eY = v => h - pad - v*(h-pad*2);
+      const at = i => n === 1 ? w / 2 : (i / (n - 1)) * w;
       const bs = set.map(t => t.bpm), bmin = Math.min(...bs), bmax = Math.max(...bs);
       c.strokeStyle = 'rgba(125,110,176,.45)'; c.lineWidth = 1; c.beginPath();
-      set.forEach((t,i) => { const x = (i/(n-1))*w,
+      set.forEach((t,i) => { const x = at(i),
         y = h-pad-((t.bpm-bmin)/(bmax-bmin||1))*(h-pad*2); i ? c.lineTo(x,y) : c.moveTo(x,y); });
       c.stroke();
       const gr = c.createLinearGradient(0,0,w,0);
       gr.addColorStop(0, col(70)||T.ac); gr.addColorStop(1, col(56)||T.ac2);
       c.strokeStyle = gr; c.lineWidth = 2; g(c, col(56)||T.ac2, 8); c.beginPath();
-      set.forEach((t,i) => { const x = (i/(n-1))*w, y = eY(t.energy); i ? c.lineTo(x,y) : c.moveTo(x,y); });
+      set.forEach((t,i) => { const x = at(i), y = eY(t.energy); i ? c.lineTo(x,y) : c.moveTo(x,y); });
       c.stroke(); c.shadowBlur = 0;
       /* Mark the DECK's track, found by identity. The index alone threw
          here when a shorter set was built or loaded while idx sat beyond
@@ -923,7 +929,7 @@ function mount(hostEl) {
          and the now-playing card with it on every frame after. */
       const s = window.DW.state, nm = window.DW.nowMeta;
       const ci = nm ? set.indexOf(nm) : s.idx;
-      if (s.of && ci > -1 && ci < n) { const x = (ci/(n-1))*w, k = col(58)||T.ac2;
+      if (s.of && ci > -1 && ci < n) { const x = at(ci), k = col(58)||T.ac2;
         c.strokeStyle = k; c.lineWidth = 2; g(c, k, 12);
         c.beginPath(); c.moveTo(x,0); c.lineTo(x,h); c.stroke(); c.shadowBlur = 0;
         c.fillStyle = k; c.beginPath(); c.arc(x, eY(set[ci].energy), 4, 0, 7); c.fill(); }
@@ -1010,7 +1016,7 @@ function mount(hostEl) {
      called this one safe (it is not — it fails by a different route), and
      the card's fix was itself incomplete until the harness RAN it. Ledger
      104. `LukHash - GLITCH - 02 DOOMSDAY` still comes back `DOOMSDAY`. */
-  const clean = n => n.replace(/^LukHash\s*-\s*/i,'').replace(/^[^-]+ - /,'').replace(/^\d+\s+/,'');
+  const clean = n => (window.DWTITLE && window.DWTITLE(n)) || n.replace(/^LukHash\s*-\s*/i,'').replace(/^[^-]+ - /,'').replace(/^\d+\s+/,'');
 
   function renderList() {
     set = sets.current;
@@ -1399,13 +1405,13 @@ function mount(hostEl) {
          in the full grid's first column), `mini-host`, and the "+ expand"
          label whose next press re-entered compact. Same for ☰ set below:
          the class is added here, so the button is repainted here. */
-      sets.prepare(v); dash.setMini(false);
-      if (app.getAttribute('data-side') === 'hide') app.removeAttribute('data-side');
+      sets.prepare(v); dash.claudia?.close(); dash.setMini(false);
+      if (app.getAttribute('data-side') === 'hide') dash.showList();
       if (innerWidth <= 720) app.classList.add('ph-list');
       dash.syncPhl();
       renderPrepared(); announce('Prepared ' + v.length + (v.length === 1 ? ' track.' : ' tracks.') + ' Playback unchanged.');
     },
-    playPrepared: () => sets.play(), reportIssue, announce,
+    playPrepared: () => sets.play(), get starting() { return sets.starting; }, reportIssue, announce,
     syncIssues() { if (window.DW.issues && window.DW.issues.length) reportIssue({ failures: window.DW.issues }); },
     renderList, header: head, slots: null, views: null, applyFolds: null,
     setMini: null, syncPhl: null,   /* the two painters, assigned where their buttons are built */
@@ -1441,6 +1447,7 @@ function mount(hostEl) {
     at('cScope', (c, w, h) => P.scope(c, w, h, T, D.wave));
     at('cPunch', (c, w, h) => P.punch(c, w, h, T, D.flux || 0, performance.now(), D.hits));
     at('cArc',   (c, w, h) => P.arc(c, w, h, T));
+    if (dash.claudia) dash.claudia.update(D);
   };
 
   /* One loop, started once. Never wrap it to add a feature — add the feature
@@ -1453,6 +1460,7 @@ function mount(hostEl) {
 
   buildTransport(dash);
   offerResume();   /* after the transport, so syncPhl exists for the phone drawer */
+  if ($('resume').hidden && !window.DW.nowMeta && innerWidth > 720) dash.claudia?.open();
   return dash;
 }
 
@@ -1524,13 +1532,16 @@ function buildTransport(dash) {
   /* keep the screen awake for the length of a scan — the page is paused
      when it is off, and a locked phone lost the keeper a 189-track pass */
   const PH = () => window.DWPHONE;
-  btn('scan', async () => {
-    log('pick your music folder…');
+  const scanBtn = btn('scan', async () => {
+    if (scanBtn.disabled) return;
+    scanBtn.disabled = true;
+    const progress = msg => { log(msg); dash.claudia?.scanning(msg); };
+    progress('pick your music folder…');
     if (PH()) PH().hold('scan');
     try {
-      const r = await window.DW.scan((i, n, nm) => log(i + '/' + n + ' ' + nm.slice(0, 40)));
+      const r = await window.DW.scan((i, n, nm) => progress(i + '/' + n + ' ' + nm.slice(0, 40)));
       if (r.failures && r.failures.length) dash.reportIssue(r, 'scan');
-      log(r.added + ' added · ' + r.analysed + ' in corpus · ' + r.cached + ' cached'
+      progress(r.added + ' added · ' + r.analysed + ' in corpus · ' + r.cached + ' cached'
         + (r.duplicates ? ' · ' + r.duplicates + ' already had' : '')
         + (r.failed ? ' · ' + r.failed + ' failed' : '')
         + (r.uncached ? ' · ' + r.uncached + ' not cached (storage refused — re-analysed next load)' : '')
@@ -1540,9 +1551,9 @@ function buildTransport(dash) {
          unhandled rejection in the console and the log line stuck on
          "pick your music folder…" forever — the UI claiming to be waiting for
          a dialog the user had already dismissed. */
-      log(e && e.name === 'AbortError' ? 'scan cancelled' : String((e && e.message) || e));
+      progress(e && e.name === 'AbortError' ? 'scan cancelled' : String((e && e.message) || e));
       if (e.name !== 'AbortError') dash.reportIssue(e, 'scan');
-    } finally { if (PH()) PH().release('scan'); }
+    } finally { scanBtn.disabled = false; dash.claudia?.scanning(null); if (PH()) PH().release('scan'); }
   }, true);
 
   /* Individual tracks, multi-select. Folders come in one at a time because
@@ -1777,6 +1788,7 @@ function buildTransport(dash) {
     phl.className = 'phl' + (on ? ' hot' : '');
   };
   const phl = btn('☰ set', () => {
+    dash.claudia?.close();
     app.classList.toggle('ph-list'); syncPhl();
     setTimeout(dash.fit, 60);
   }, false, GRP.play);
@@ -2324,11 +2336,12 @@ function buildTransport(dash) {
      do all of it — DWLISTEN.mic() has been there the whole time, and the two
      layout modes are attribute flips the CSS above now carries again. */
 
-  select('list', [
+  const listSel = select('list', [
     { k: 'show', n: 'track list on' },
     { k: 'wide', n: 'track list wide', hint: 'wider column' },
     { k: 'hide', n: 'track list off', hint: 'panels full width' }
   ], k => {
+    if (k === 'hide') dash.claudia?.close();
     k === 'show' ? app.removeAttribute('data-side') : app.setAttribute('data-side', k);
     /* The now-playing card lives in this column, so hiding it takes the card
        too. Say so on the button rather than leaving it lit for something the
@@ -2351,6 +2364,10 @@ function buildTransport(dash) {
     log('track list: ' + k + (k === 'hide' ? ' · now playing hidden with it' : ''));
     setTimeout(dash.fit, 80);
   }, 'show', GRP.look);
+  dash.showList = () => {
+    listSel.set('show');
+    listSel.el.querySelector('select').onchange();
+  };
 
   /* Centre sprite for the camelot wheel. Recovered from the live build; the
      alternatives are original shapes. */
@@ -2373,6 +2390,54 @@ function buildTransport(dash) {
       (window.DWPANELS && window.DWPANELS.sprite) || 'jam', GRP.look);
   }
 
+  /* THE GHOST IN THE METER (the Claudia update, 2026-12-10). A picture from
+     the listener's own disk that shows through the goniometer's trace; the
+     drawing and its honesty notes are in deckwave-panels.js. Under Settings
+     › Look, so it adds nothing to the bar (the control budget). Off until a
+     picture is chosen. The picture is read in this page and goes nowhere. */
+  {
+    const GH = () => window.DWPANELS && window.DWPANELS.ghost;
+    const ghostItems = [];
+    const fill = () => {
+      const s = GH() ? GH().state() : { on: false };
+      ghostItems.length = 0;
+      ghostItems.push({ k: 'off', n: 'off' });
+      if (s.on) ghostItems.push({ k: 'on', n: s.name, hint: 'painted in by the goniometer' });
+      ghostItems.push({ k: '__pick', n: 'choose a picture…', hint: 'stays on this machine' });
+      return s.on ? 'on' : 'off';
+    };
+    let ghostSel = null;
+    const repaint = () => { const cur = fill(); if (ghostSel) ghostSel.set(cur); };
+    dash.refreshGhost = repaint;
+    ghostSel = select('meter ghost', ghostItems, k => {
+      if (!GH()) { repaint(); return; }
+      if (k === 'off') { GH().clear(); repaint(); log('meter ghost: off'); return; }
+      if (k === 'on') return;
+      const i = document.createElement('input');
+      i.type = 'file'; i.accept = 'image/*';
+      i.style.display = 'none'; document.body.appendChild(i);   /* iOS: see ▴ load set */
+      i.oncancel = () => { i.remove(); repaint(); };
+      i.onchange = async () => {
+        const f = i.files[0];
+        try {
+          if (!f) return;
+          let pic = null;
+          if (window.createImageBitmap) pic = await createImageBitmap(f);
+          else pic = await new Promise((res, rej) => { const im = new Image(), u = URL.createObjectURL(f);
+            im.onload = () => { URL.revokeObjectURL(u); res(im); };
+            im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('that file is not a picture this browser can read')); };
+            im.src = u; });
+          if (!GH().set(pic, f.name)) throw new Error('that file is not a picture this browser can read');
+          log('meter ghost: ' + f.name + ' · painted in behind the goniometer by the trace, and fades · stays on this machine');
+        } catch (e) { log('meter ghost: ' + (e.message || e)); }
+        finally { i.remove(); repaint(); }
+      };
+      i.click();
+    }, fill(), GRP.look);
+    /* a picture saved by an earlier visit decodes after this menu is built */
+    setTimeout(repaint, 1200);
+  }
+
   select('density', [
     { k: '0', n: 'comfortable' },
     { k: '1', n: 'dense', hint: 'tighter rows' }
@@ -2392,6 +2457,7 @@ function buildTransport(dash) {
   /* ONE painter for the four writes compact makes; dash.prepare() leaves
      compact through it too (UI review §19 — it used to drop `mini` alone) */
   const setMini = on => {
+    if (on) dash.claudia?.close();
     app.classList.toggle('mini', on);
     dash.host.classList.toggle('mini-host', on);
     const nl = $('nowline'); if (nl) nl.style.display = on ? 'block' : 'none';
@@ -2467,6 +2533,7 @@ function buildTransport(dash) {
   /* now playing — restored to the always-visible row. It answers "what is
      happening", which is a performance question, not an appearance one. */
   const nb = btn('now playing', () => {
+    dash.claudia?.close();
     const on = window.DWNOWPLAYING && window.DWNOWPLAYING.toggle();
     nb.className = on ? 'hot' : ''; }, false, GRP.play);
   nb.className = 'hot';
@@ -2617,6 +2684,7 @@ function buildTransport(dash) {
   }
   regroup();
   applyCfg();
+  if (window.DWCLAUDIA) dash.claudia = window.DWCLAUDIA.mount(dash, scanBtn, () => keepDupes);
 }
 
 return { mount, CSS, get _dev() { return lastDash; } };
@@ -2640,12 +2708,23 @@ DWDASH.slots = function (dash) {
   const KEY = 'dw-slots-v1';
   const slots = [];
 
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(slots.map(s => s.panel))); } catch (e) {} };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(slots.filter(s => !s.extra).map(s => s.panel))); } catch (e) {} };
   const restore = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : null; } catch (e) { return null; } };
 
+  /* A panel with a mount (ledger 172: the video) is handed the cell when a
+     slot takes it and gives it back when anything else does, or the grid is
+     rebuilt. Every other panel has none and this is a no-op for it. */
+  function unmountSlot(slot) {
+    try { if (typeof slot.unmount === 'function') slot.unmount(); } catch (e) {}
+    slot.unmount = null; slot.mounted = null;
+  }
   function paint(slot) {
     const p = window.DWPANELS.get(slot.panel);
     slot.lbl.textContent = p ? p.label : slot.panel;
+    if (slot.mounted && slot.mounted !== slot.panel) unmountSlot(slot);
+    if (p && p.mount && !slot.mounted) {
+      try { slot.unmount = p.mount(slot.el.querySelector('.cw')); slot.mounted = slot.panel; } catch (e) { slot.err = e.message; }
+    }
     /* Re-tag the glossary here, not just after build/reset. A swap never
        touches either of those — the menu handler calls paint() directly — so
        the label kept the PREVIOUS panel's `data-gl` and hovering it showed the
@@ -2714,11 +2793,12 @@ DWDASH.slots = function (dash) {
   tri.addEventListener('scroll', () => {
     sr.querySelectorAll('.pmenu,.hcard').forEach(m => m.classList.remove('open')); }, { passive: true });
 
-  function build(defaults) {
-    tri.innerHTML = ''; slots.length = 0;
-    const want = restore() || defaults;
-    want.forEach((pid, i) => {
-      if (!window.DWPANELS.has(pid)) pid = defaults[i] || 'spectrum';
+  function removeCell(s) {
+    unmountSlot(s);
+    dash.ro?.unobserve?.(s.el);
+    delete dash.C[s.cid]; delete dash.X[s.cid];
+  }
+  function addCell(pid, i) {
       const cid = 'slot' + i;
       const d = document.createElement('div'); d.className = 'strip';
       d.innerHTML = `<u><span class="lbl"></span><select class="pvar" aria-label="Panel window" hidden></select><button type="button" class="hbtn" aria-label="Panel help">?</button><button type="button" class="swap" aria-label="Swap panel">swap &#9662;</button></u>`
@@ -2751,7 +2831,40 @@ DWDASH.slots = function (dash) {
       slot.help.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); slot.help.classList.remove('open'); helpBtn.focus(); } });
       d.onclick = e => e.stopPropagation();
       if (dash.ro) dash.ro.observe(d);
+      return slot;
+  }
+  function build(defaults) {
+    slots.forEach(removeCell);
+    tri.innerHTML = ''; slots.length = 0;
+    const want = restore() || defaults;
+    want.forEach((pid, i) => {
+      if (!window.DWPANELS.has(pid)) pid = defaults[i] || 'spectrum';
+      addCell(pid, i);
     });
+    setTimeout(dash.fit, 60);
+  }
+
+  /* Put the chosen instruments first for this session only. Reuse a mounted
+     player, including its consent state. Extra cells never enter auto-save. */
+  function feature(panels) {
+    for (const s of slots.slice()) {
+      s.el.classList.remove('featured');
+      s.el.style.order = '';
+      if (s.extra && !panels.includes(s.panel)) {
+        slots.splice(slots.indexOf(s), 1); removeCell(s); s.el.remove();
+      }
+    }
+    for (const pid of panels) {
+      let s = slots.find(s => s.panel === pid);
+      if (!s) {
+        s = addCell(pid, '-' + pid); s.extra = true;
+        s.el.classList.add('extra');
+      }
+      s.el.classList.add('featured');
+      s.el.style.order = String(panels.indexOf(pid) - panels.length);
+    }
+    dash.applyFolds();
+    tri.scrollTop = 0;
     setTimeout(dash.fit, 60);
   }
 
@@ -2761,7 +2874,7 @@ DWDASH.slots = function (dash) {
   build(window.DWPANELS.defaults);
 
   return {
-    build, save, get slots() { return slots; },
+    build, save, feature, get slots() { return slots; },
     /* Does the keeper have an arrangement of their own saved? mega() needs to
        know, so that a page load can honour it instead of overwriting it. */
     hasStored: () => restore() !== null,
@@ -2916,10 +3029,11 @@ DWDASH.folds = function (dash) {
         btn = document.createElement('button'); btn.type = 'button'; btn.className = 'fold';
         u.insertBefore(btn, u.querySelector('.swap'));
         btn.onclick = e => { e.stopPropagation();
-          const st = read(); st[s.panel] = !st[s.panel]; write(st);
+          const st = read(); st[s.panel] = !s.el.classList.contains('collapsed'); write(st);
+          s.el.classList.remove('featured');
           apply(); setTimeout(dash.fit, 60); };
       }
-      const on = !!f[s.panel];
+      const on = !!f[s.panel] && !s.el.classList.contains('featured');
       s.el.classList.toggle('collapsed', on);
       btn.textContent = on ? '\u25b8' : '\u25be';
       btn.title = on ? 'expand' : 'collapse';
@@ -2985,7 +3099,7 @@ DWDASH.glossaryBind = function (dash) {
     polygraph:'polygraph', spectrum:'spectrum', journey:'journey',
     loudness:'lufs', scope:'oscilloscope', centre:'centre',
     timeline:'timeline', drops:'drops', loudtime:'loudtime',
-    route:'route', wayposts:'wayposts', sprite:'sprite',
+    route:'route', wayposts:'wayposts', sprite:'sprite', video:'video',
     energy15:'energy-window', energy30:'energy-window', energy45:'energy-window',
     energy60:'energy-window', energy90:'energy-window' };
   const HEAD = { kBpm:'bpm', kKey:'key', kStr:'stretch', kHit:'spectral-flux', kReg:'register' };

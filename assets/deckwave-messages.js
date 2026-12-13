@@ -266,6 +266,11 @@ const TERMS = {
     d: 'A character that reacts to the music \u2014 bass hits, level, the beat. Decoration that is honest about being decoration; it measures nothing you cannot see elsewhere.',
     w: null, verified: false
   },
+  'term.video': {
+    t: 'Video',
+    d: 'The YouTube video of the playing track, MUTED, for a track whose file name ends with the video id in square brackets. The sound is still Deckwave’s, from your own files. Nothing is asked of YouTube until you press the button in the cell. The picture is kept near the deck, not locked to it: small errors are closed by running the muted video a little fast or slow, large ones by a jump.',
+    w: null, verified: false
+  },
   'term.energy-window': {
     t: 'Energy over time',
     d: 'Two lines that are not the same kind of thing. The accent staircase is the track ENERGY index — constructed (45% loudness, 25% brightness, 30% tempo, normalised across your library), a property of the track, flat while it plays and stepping at each handover. The dim area behind is the live relative LEVEL, a measurement. Sampled every two seconds for the last ninety minutes whether or not the tile is on screen; the five tiles are the same record over five windows.',

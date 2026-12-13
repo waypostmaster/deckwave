@@ -92,7 +92,8 @@ global.DWMSG = { term: () => null };
    failing on the old source first — the seam the text checks below already
    have for the dashboard and the card. */
 for (const f of [process.env.DECKWAVE_PANELS_SRC || 'assets/deckwave-panels.js', 'assets/deckwave-sprites.js', 'assets/patch-01-spectrogram.js',
-                 process.env.DECKWAVE_WAYPOSTS_SRC || 'assets/panel-wayposts.js', 'assets/panel-centre.js', process.env.DECKWAVE_ROUTE_SRC || 'assets/panel-route.js']) {
+                 process.env.DECKWAVE_WAYPOSTS_SRC || 'assets/panel-wayposts.js', 'assets/panel-centre.js', process.env.DECKWAVE_ROUTE_SRC || 'assets/panel-route.js',
+                 process.env.DECKWAVE_VIDEOPANEL_SRC || 'assets/panel-video.js']) {
   try { eval(fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n')); }
   catch (e) { console.log('FATAL loading ' + f + ': ' + (e.stack || e)); process.exit(1); }
 }
@@ -629,7 +630,8 @@ const dashSrc = fs.readFileSync(process.env.DECKWAVE_DASH_SRC || 'assets/deckwav
    script tag is covered the day it lands. */
 {
   const vm = require('vm');
-  const html = fs.readFileSync('index.html', 'utf8').replace(/\r\n/g, '\n');
+  /* DECKWAVE_INDEX_SRC (ledger 172): sweep another copy of index.html, so a check on what it loads can be shown failing on the old page */
+  const html = fs.readFileSync(process.env.DECKWAVE_INDEX_SRC || 'index.html', 'utf8').replace(/\r\n/g, '\n');
   const srcs = [];
   html.replace(/<script[^>]*\ssrc="([^"]+)"[^>]*>/g, (m, s) => { if (/^assets\//.test(s)) srcs.push(s); return m; });
   const noop = () => {};
@@ -668,11 +670,135 @@ const dashSrc = fs.readFileSync(process.env.DECKWAVE_DASH_SRC || 'assets/deckwav
   ok('every script index.html loads from assets/ LOADS without throwing (' + srcs.length + ' scripts, index.html order)',
      srcs.length >= 20 && threw.length === 0,
      'a module compiled and threw at load — the 0.8.1 boot-gate failure: ' + JSON.stringify(threw.slice(0, 3)));
-  const globals = ['DW', 'DWPANELS', 'DWMSG', 'DWNOWPLAYING', 'DWDASH', 'DWLOOP', 'DWEVENTS'];
+  const globals = ['DW', 'DWPANELS', 'DWMSG', 'DWNOWPLAYING', 'DWDASH', 'DWLOOP', 'DWEVENTS', 'DWCLAUDIA'];
   const missing = globals.filter(g => typeof sb[g] === 'undefined');
   ok('the loaded scripts hung the globals the boot gate needs (' + globals.join(', ') + ')',
      missing.length === 0,
      'a script ran and left its global undefined — exactly what the boot gate reports as failed to load: ' + JSON.stringify(missing));
+  /* ledger 172: the sweep above is what boots the video panel's two files; say that it did, from the sandbox */
+  ok('the sweep loaded the video panel in index.html order: DWVIDEO exists and is NOT armed, and `video` is registered after boot',
+     srcs.indexOf('assets/deckwave-video.js') > srcs.indexOf('assets/deckwave-panels.js') && srcs.indexOf('assets/panel-video.js') > srcs.indexOf('assets/deckwave-video.js')
+       && !!sb.DWVIDEO && sb.DWVIDEO.armed === false && !!sb.DWPANELS && sb.DWPANELS.has('video'),
+     'index.html does not load deckwave-video.js then panel-video.js after the panels, or the boot left DWVIDEO armed or the panel unregistered: ' + JSON.stringify(srcs.filter(s => /video/.test(s))));
+}
+
+console.log('\n── the video panel (ledger 172) ─────────────────────────────');
+/* The video panel puts the extension's muted YouTube player in a cell. Its
+   promises, each EXECUTED against a fake page that COUNTS what it is asked
+   to create (player frames, script elements, fetches) — not read as text:
+     (a) it is registered, offered in the swap menu, and NOT a default;
+     (b) nothing is created before the listener presses its button: not at
+         load, not when a cell takes the panel; and the counter is shown
+         able to count, by pressing the button and playing a track with an
+         id (one frame), so the zeros are not a blind instrument's;
+     (c) the real DWDASH.slots builder hands the cell over when a slot takes
+         the panel and takes it back when a slot is swapped or rebuilt.
+   What these cannot see: a real browser, a real player, the cell's look,
+   whether the picture holds against the sound. Nobody has looked at it. */
+{
+  const vm = require('vm');
+  const rd = (env, f) => fs.readFileSync(process.env[env] || f, 'utf8').replace(/\r\n/g, '\n');
+  const n = { iframes: 0, scripts: 0, fetches: 0, listen: 0, unlisten: 0 };
+  let rafCb = null;
+  const noop = () => {};
+  const mk = tag => {
+    if (tag === 'iframe') n.iframes++; if (tag === 'script') n.scripts++;
+    const kids = {};
+    const e = { tag, style: {}, dataset: {}, hidden: false, textContent: '', parentNode: null, children: [],
+      contentWindow: { postMessage: noop }, classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
+      setAttribute(k, v) { this['_' + k] = v; }, getAttribute: () => null, addEventListener: noop, removeEventListener: noop, focus: noop,
+      removeChild(c) { c.parentNode = null; this.children = this.children.filter(x => x !== c); },
+      remove() { if (this.parentNode) this.parentNode.removeChild(this); },
+      appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+      querySelector(s) { return kids[s] || (kids[s] = mk('sub')); }, querySelectorAll: () => [],
+      getContext: () => ({}), getBoundingClientRect: () => ({ width: 300, height: 200, top: 0, left: 0, right: 300, bottom: 200 }) };
+    let html = ''; Object.defineProperty(e, 'innerHTML', { get: () => html, set: v => { html = String(v); if (!html) e.children = []; } });
+    return e;
+  };
+  const store = {};
+  const sb = { console: { log: noop, warn: noop, error: noop, info: noop }, setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
+    requestAnimationFrame: cb => { rafCb = cb; return 1; }, cancelAnimationFrame: noop, performance: { now: () => 0 },
+    localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+    location: { origin: 'http://127.0.0.1:8777', href: 'http://127.0.0.1:8777/', pathname: '/', search: '', hash: '' },
+    navigator: { userAgent: 'check-panels', platform: 'node', language: 'en', maxTouchPoints: 0 },
+    document: Object.assign(mk('document'), { createElement: mk, createElementNS: mk, getElementById: () => null, body: mk('body'), head: mk('head'), documentElement: mk('html'), visibilityState: 'visible' }),
+    matchMedia: () => ({ matches: false, addEventListener: noop, addListener: noop }),
+    addEventListener: (t) => { if (t === 'message') n.listen++; }, removeEventListener: (t) => { if (t === 'message') n.unlisten++; },
+    fetch: () => { n.fetches++; return new Promise(noop); }, innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1, URL, Event: class {}, CustomEvent: class {} };
+  sb.window = sb; sb.self = sb; sb.globalThis = sb;
+  vm.createContext(sb);
+  const loadErr = [];
+  for (const [env, f] of [['DECKWAVE_PANELS_SRC', 'assets/deckwave-panels.js'], ['DECKWAVE_DASH_SRC', 'assets/deckwave-dashboard.js'],
+                          ['DECKWAVE_VIDEO_SRC', 'assets/deckwave-video.js'], ['DECKWAVE_VIDEOPANEL_SRC', 'assets/panel-video.js']]) {
+    try { vm.runInContext(rd(env, f), sb, { filename: f }); } catch (e) { loadErr.push(f + ': ' + String((e && e.message) || e).slice(0, 100)); }
+  }
+  const PV = sb.DWPANELS, reg = PV && PV.get && PV.get('video');
+  ok('(a) the video panel is registered with a mount, offered in the swap menu, and is NOT in the default set',
+     loadErr.length === 0 && !!reg && typeof reg.mount === 'function' && PV.list().some(x => x.k === 'video') && PV.defaults.indexOf('video') < 0,
+     'load errors ' + JSON.stringify(loadErr) + ' · registered ' + !!reg + ' · mount ' + !!(reg && reg.mount) + ' · in defaults ' + !!(PV && PV.defaults && PV.defaults.indexOf('video') > -1));
+  const Tv = { bg: '#000', dim: '#777', fn: 'monospace' }, c2 = { fillRect: noop, fillText: noop };
+  const r = (() => { try {
+    const atLoad = { iframes: n.iframes, scripts: n.scripts, fetches: n.fetches, armed: sb.DWVIDEO.armed };
+    const cell = mk('cw'); const off = reg.mount(cell); const ov = cell.children[0];
+    reg.draw(c2, 320, 200, Tv);
+    const inCell = { iframes: n.iframes, scripts: n.scripts, fetches: n.fetches, armed: sb.DWVIDEO.armed, msg: ov.querySelector('.msg').textContent, btn: ov.innerHTML.indexOf('this contacts YouTube') > -1 };
+    /* the control: press the button, play a track with no id, then one with an id */
+    ov.querySelector('.arm').onclick();
+    sb.DWEVENTS = { pulse: () => ({ playing: true, name: 'LukHash - no id here', pos: 3, dur: 200, rate: 1 }) };
+    rafCb(); reg.draw(c2, 320, 200, Tv);
+    const noId = { iframes: n.iframes, msg: ov.querySelector('.msg').textContent, hidden: ov.querySelector('.msg').hidden };
+    sb.DWEVENTS = { pulse: () => ({ playing: true, name: 'A Song [abcdefghijk]', pos: 12, dur: 200, rate: 1 }) };
+    rafCb(); reg.draw(c2, 320, 200, Tv);
+    const withId = { iframes: n.iframes, scripts: n.scripts, fetches: n.fetches, hidden: ov.querySelector('.msg').hidden };
+    off();
+    return { atLoad, inCell, noId, withId, after: { armed: sb.DWVIDEO.armed, attached: !!ov.parentNode, listen: n.listen, unlisten: n.unlisten } };
+  } catch (e) { return { err: String((e && e.message) || e) }; } })();
+  ok('(b) nothing is created before the button: no player frame, no script, no fetch at load or when a cell takes the panel; the cell says what the button does',
+     !r.err && r.atLoad.iframes === 0 && r.atLoad.scripts === 0 && r.atLoad.fetches === 0 && r.atLoad.armed === false
+       && r.inCell.iframes === 0 && r.inCell.scripts === 0 && r.inCell.fetches === 0 && r.inCell.armed === false
+       && /Nothing has been asked of YouTube/.test(r.inCell.msg) && r.inCell.btn,
+     JSON.stringify(r));
+  ok('(b) CONTROL, same counter: after the press a track with no id gets a plain message and no frame; a track with an id gets ONE frame, still no script and no fetch; closing the cell disarms and detaches',
+     !r.err && r.noId.iframes === 0 && r.noId.msg === 'this track has no video id in its name' && r.noId.hidden === false
+       && r.withId.iframes === 1 && r.withId.scripts === 0 && r.withId.fetches === 0 && r.withId.hidden === true
+       && r.after.armed === false && r.after.attached === false && r.after.listen === 1 && r.after.unlisten === 1,
+     JSON.stringify(r));
+  /* (c) the REAL slots builder, executed */
+  const s = (() => { try {
+    const tri = mk('tri');
+    const dash = { shadow: { querySelector: () => tri, querySelectorAll: () => [] }, C: {}, X: {}, fit: noop, glossary: null, ro: null };
+    const S = sb.DWDASH.slots(dash);
+    const cw = () => S.slots[2].el.querySelector('.cw');
+    const plain = cw().children.length;
+    S.set(2, 'video'); const taken = cw().children.length, ov = cw().children[0];
+    S.set(2, 'spectrum'); const back = cw().children.length, ovGone = !ov || !ov.parentNode;
+    S.set(2, 'video'); const ov2 = cw().children[0];
+    S.reset(); const rebuilt = !ov2 || !ov2.parentNode;
+    return { plain, taken, back, ovGone, rebuilt, armed: sb.DWVIDEO.armed, layout: S.layout() };
+  } catch (e) { return { err: String((e && e.message) || e) }; } })();
+  ok('(c) the real slots builder: a slot that takes `video` gets the overlay; swapping it away removes it; a rebuild (reset views) removes it; the default layout has no video',
+     !s.err && s.plain === 0 && s.taken === 1 && s.back === 0 && s.ovGone && s.rebuilt && s.armed === false && s.layout.indexOf('video') < 0,
+     JSON.stringify(s));
+  const featured = (() => { try {
+    const tri = mk('tri');
+    const S = sb.DWDASH.slots({ shadow: { querySelector: () => tri, querySelectorAll: () => [] },
+      C: {}, X: {}, fit: noop, applyFolds: noop });
+    const base = S.layout().join();
+    S.feature(['video','gonio']);
+    const cell = S.slots.find(x => x.panel === 'video');
+    const opened = !!cell && tri.children.length === PV.defaults.length + 1 && !sb.DWVIDEO.armed;
+    S.save();
+    const saved = JSON.parse(store['dw-slots-v1']).join();
+    S.feature(['video']);
+    const kept = S.slots.includes(cell);
+    S.feature([]);
+    const restored = S.layout().join() === base && !cell.el.parentNode && !sb.DWVIDEO.armed;
+    return {opened, kept, restored, saved, base};
+  } catch (e) { return {err:String(e)}; } })();
+  ok('Claudia adds one unarmed video and reuses that player when the meter choice changes',
+    featured.opened && featured.kept, JSON.stringify(featured));
+  ok('temporary instruments leave auto-save alone and restore detaches them',
+    featured.restored && featured.saved === featured.base, JSON.stringify(featured));
 }
 /* The card relabels its four grid tiles in listen mode; the glossary map used
    to be POSITIONAL, so hovering `level` returned the tempo definition. Keyed
@@ -1398,6 +1524,43 @@ console.log('\n── ledger 104, the last three copies ────────
      && pclean('LukHash - GHOSTS - 05 TAKE CONTROL') === 'TAKE CONTROL',
      pclean ? [pclean('LukHash - 8-Bit Warrior'), pclean('Artist - 8-Bit Warrior'),
                pclean('LukHash - GLITCH - 02 DOOMSDAY')].join(' | ') : 'no function');
+  /* TITLES OF VIDEO-SITE FILES (2026-12-11). A name ending in a bracketed
+     eleven-character id is cleaned by DWTITLE; anything else is not
+     touched by it, which the four checks above already hold to. */
+  const TT = global.DWTITLE, tt = n => { try { return TT(n); } catch (e) { return 'threw ' + e.message; } };
+  const cases = [
+    ['Fourteen Days - A Claudia Music Video [bXZvhwhKZ1w]', 'Fourteen Days'],
+    ['No Blockers (AI doompop standup anthem) - CLAUDE Opus 5.5 music video [HOPCM6Rd91E]', 'No Blockers (AI doompop standup anthem)'],
+    ['The Shrugularity \u2013 Restart Required [Official Music Video] [xKszs92OPXw]', 'The Shrugularity \u00b7 Restart Required'],
+    ['Nobody Else \uFF5C Slopcore \uFF5C Opus 5.5 Music Video [-wUXd5qFn7s]', 'Nobody Else'],
+    ['The Promptress - Claude Opus 5.5 Music Video #AIDoompop [TMT3tTQcfMo]', 'The Promptress'],
+    ['Zoya - Everything is working as intended! [3_WnUtMv0Q0]', 'Zoya \u00b7 Everything is working as intended!'],
+    ['Slopcore\uFF1A Nothing to report [B9106rtNCwg]', 'Slopcore\uFF1A Nothing to report'],
+    ['Run It! (One More Prompt) - Claude Fable 5.2 [Lq05czpkKKE]', 'Run It! (One More Prompt)'],
+    ['8-Bit Warrior [abcdefghijk]', '8-Bit Warrior'],
+    ['Official Music Video [abcdefghijk]', 'Official Music Video'],
+    /* a TITLE that contains label words is kept; only a part that is nothing but label goes (peer review, 2026-12-11) */
+    ['The Music Video Song - Jane Doe [abcdefghijk]', 'The Music Video Song \u00b7 Jane Doe'],
+    ['Visualizer Girl \uFF5C Official Visualizer [abcdefghijk]', 'Visualizer Girl'],
+    ['Made For You (feat. Claudia) \uFF5C Tithe Official Music Video [qCcLkmCiyQA]', 'Made For You (feat. Claudia) \u00b7 Tithe Official Music Video']
+  ];
+  ok('DWTITLE exists and gives the TITLE of a video-site file name: the id, hashtags and label parts go, the words of the title stay',
+     typeof TT === 'function' && cases.every(c => tt(c[0]) === c[1]),
+     typeof TT !== 'function' ? 'no DWTITLE (the old source has none)' : JSON.stringify(cases.filter(c => tt(c[0]) !== c[1]).map(c => [c[0].slice(0, 40), tt(c[0])])));
+  ok('DWTITLE answers ONLY for a name that ends in a bracketed eleven-character id, and returns null for everything else',
+     typeof TT === 'function' && tt('LukHash - GLITCH - 02 DOOMSDAY') === null && tt('Fourteen Days - A Claudia Music Video') === null
+       && tt('Short id [abc]') === null && tt('Id not last [bXZvhwhKZ1w] live') === null && tt('') === null && tt(null) === null,
+     'it answered for a name with no id, a short id, or an id that is not at the end');
+  ok('the panels cleaner uses it: a video-site name comes back as its title, and what it displayed before is no longer shown',
+     !!pclean && pclean('Fourteen Days - A Claudia Music Video [bXZvhwhKZ1w]') === 'Fourteen Days'
+       && pclean('On The List - Opus 5.5 Music Video [6yUNa80q1ag]') === 'On The List',
+     pclean ? pclean('Fourteen Days - A Claudia Music Video [bXZvhwhKZ1w]') + ' | ' + pclean('On The List - Opus 5.5 Music Video [6yUNa80q1ag]') : 'no function');
+  const srcOf = f => fs.readFileSync('assets/' + f, 'utf8').replace(/\r\n/g, '\n');
+  ok('the other three cleaners (list, card, phone) ask DWTITLE first, each on its one cleaner line',
+     /const clean = n => \(window\.DWTITLE && window\.DWTITLE\(n\)\) \|\| n\.replace\(\/\^LukHash/.test(srcOf('deckwave-dashboard.js'))
+       && /\nconst clean = n => \(window\.DWTITLE && window\.DWTITLE\(n\)\) \|\| /.test(srcOf('deckwave-nowplaying.js'))
+       && /\nfunction clean\(n\) \{ return \(window\.DWTITLE && window\.DWTITLE\(n\)\) \|\| /.test(srcOf('deckwave-phone.js')),
+     'one of deckwave-dashboard.js, deckwave-nowplaying.js, deckwave-phone.js does not ask DWTITLE before its own cleaning');
   /* the ungated form must be gone from CODE. Scoped past the comment block
      that explains it, for the same reason as the two checks above — and it
      falls back to the WHOLE file when the cleaner is absent, so a missing
@@ -1551,9 +1714,10 @@ console.log('\n── the glossary, the links, and the boot gate ─────
   /* SCRIPT TAGS again, not the bare names: the comment where the two tags
      used to be explains why they went, and matching the name scored the
      explanation as the defect. */
-  ok('the two modules with no callers are no longer shipped on every page',
-     srcs.indexOf('deckwave-visuals.js') < 0 && srcs.indexOf('deckwave-tags.js') < 0,
-     'DWV and DWTAGS are fetched, parsed and executed on every load and called by nothing (ROADMAP R7b)');
+  ok('DWV stays out, the Claudia artist plate loads and calls the existing FLAC reader',
+     !srcs.includes('deckwave-visuals.js') && srcs.includes('deckwave-tags.js') && needList.includes('DWTAGS')
+     && srcs.includes('deckwave-claudia.js') && fs.readFileSync('assets/deckwave-claudia.js','utf8').includes('window.DWTAGS.read('),
+     'unused DWV loaded, or the new FLAC caller and its boot dependency are separated');
   ok('…control: the modules that ARE used are still loaded',
      srcs.indexOf('deckwave-loop.js') > -1 && srcs.indexOf('deckwave-panels.js') > -1
      && srcs.indexOf('deckwave-events.js') > -1,
@@ -1886,6 +2050,298 @@ console.log('\n── the header key tooltip names both tunes ──────
   ok('the kKey tooltip ties PARALLEL to the deckwave tune and RELATIVE to the standard wheel',
      /deckwave tune[^.]*parallel/i.test(d) && /standard[^.]*relative/i.test(d) && /Am = 11A beside A = 11B/.test(d),
      'the tip does not say which tune means which: ' + JSON.stringify(d));
+}
+
+console.log('\n── the ghost in the meter (the Claudia update, ledger 160) ──');
+/* A picture shows THROUGH the goniometer's trace: each plotted point takes
+   the picture's colour at its own position. What these checks pose:
+     · with no picture the panel draws exactly the points the old formula
+       gives, at the old size, in the accent colour (computed HERE from the
+       samples, not read back from the source);
+     · with a picture the points sit where they always sat and each takes the
+       colour of the HALF of the picture it lies over (a left-red right-blue
+       picture; a point in the wrong colour, or one colour for all, fails);
+     · a fully transparent picture colours nothing (holes keep the accent);
+     · state() counts what was drawn, and clear() restores the old drawing
+       and removes the stored picture;
+     · the panel says "picture through the trace" only while one is loaded;
+     · the picker is in Settings › Look and the picture is sent nowhere.
+   CONTROL: the recording context must see the plain goniometer's points
+   before anything is claimed about the ghost. Shown failing on the old
+   source with DECKWAVE_PANELS_SRC and DECKWAVE_DASH_SRC (no DWPANELS.ghost,
+   no menu). Every call into the module goes through `tryG` so a throw is a
+   failed check with a tally, not a crash with none (ledger 130).
+   What they CANNOT see: whether a face is recognisable through 900 points,
+   whether the chosen point size looks right, or a real canvas's drawImage
+   and toDataURL (set() is fed raw pixels here). Those need an eye. */
+{
+  const rec = () => { const c = ctx(), dots = [], rects = [], words = [];
+    c.fillRect = function (x, y, w, h) { (w === h ? dots : rects).push({ x, y, w, h, col: c.fillStyle }); };
+    c.fillText = function (s) { words.push(String(s)); };
+    c.dots = dots; c.words = words; return c; };
+  const tryG = (fn, dflt) => { try { return fn(); } catch (e) { return dflt === undefined ? { threw: e.message } : dflt; } };
+  /* a deterministic stereo signal that reaches all four quadrants */
+  const NS = 2048, gL = new Uint8Array(NS), gR = new Uint8Array(NS);
+  let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let i = 0; i < NS; i++) { gL[i] = 8 + Math.floor(rnd() * 240); gR[i] = 8 + Math.floor(rnd() * 240); }
+  const W = 320, H = 200, cx = W / 2, cy = H / 2, r = Math.min(W, H) / 2 - 6;
+  const step = Math.max(1, Math.floor(NS / 900));
+  const want = []; for (let i = 0; i < NS; i += step) { const a = (gL[i] - 128) / 128, b = (gR[i] - 128) / 128;
+    want.push({ x: cx + (a - b) * r * .66, y: cy - (a + b) * r * .66, u: (a - b) * .66, v: -(a + b) * .66 }); }
+  const gdraw = () => { const c = rec(); P.get('gonio').draw(c, W, H, Tk, bundle({ L: gL, R: gR, stereo: null })); return c; };
+  const near = (p, q) => Math.abs(p - q) < 1e-6;
+
+  const plain = tryG(gdraw, null);
+  ok('CONTROL: the recorder sees the plain goniometer plot one point per decimated sample',
+     !!plain && plain.dots.length === want.length && want.length > 400,
+     'recorded ' + (plain ? plain.dots.length : 'a throw') + ' square fills, the formula gives ' + want.length);
+  ok('no picture: every point is where the old formula puts it, 1.4 px, in the accent colour',
+     !!plain && plain.dots.every((d, i) => near(d.x, want[i].x) && near(d.y, want[i].y) && d.w === 1.4 && d.col === Tk.ac),
+     'a point moved, changed size or changed colour with no picture loaded');
+  ok('no picture: the panel does not say there is one',
+     !!plain && !plain.words.some(s => /picture/.test(s)), JSON.stringify(plain && plain.words));
+
+  const GH = P.ghost;
+  ok('DWPANELS.ghost exists with set, clear and state', !!GH && typeof GH.set === 'function' && typeof GH.clear === 'function' && typeof GH.state === 'function',
+     'no ghost API on DWPANELS (the old source has none)');
+  /* left half pure red, right half pure blue, 64 x 64, opaque */
+  const pic = (alpha) => { const n = 64, data = new Uint8ClampedArray(n * n * 4);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const o = (y * n + x) * 4;
+      data[o] = x < n / 2 ? 255 : 0; data[o + 2] = x < n / 2 ? 0 : 255; data[o + 3] = alpha; }
+    return { data, width: n, height: n }; };
+  const isRed = s => /^rgb\(2\d\d,\d,\d\)$/.test(s), isBlue = s => /^rgb\(\d,\d,2\d\d\)$/.test(s);
+  const setOk = tryG(() => GH.set(pic(255), 'two-halves.png'), false);
+  ok('set() takes raw pixels and reports a picture loaded', setOk === true && tryG(() => GH.state().on, false) === true && tryG(() => GH.state().name, '') === 'two-halves.png',
+     'set returned ' + JSON.stringify(setOk) + ', state ' + JSON.stringify(tryG(() => GH.state(), null)));
+  /* REPAINTED 2026-12-11 (ledger 162): the trace no longer takes the
+     picture's colours. It PAINTS the picture into a layer behind it, and
+     the layer fades. So from here: the trace is unchanged by a picture; the
+     layer is laid once per frame over the circle's square; a pixel under a
+     point is fully revealed and one no point came near is not; what was
+     revealed loses half its strength in holdSec on a clock the harness
+     owns; a hole reveals nothing. The offscreen canvas is a stand-in that
+     keeps the last pixels put to it, so the colours are read from what the
+     panel actually handed over. */
+  const offscreen = { last: null };
+  const realCreate = global.document.createElement;
+  global.document.createElement = () => { const oc = ctx(); oc.putImageData = im => { offscreen.last = im; };
+    return { style: {}, width: 0, height: 0, getContext: () => oc, appendChild() {}, classList: { add() {}, remove() {}, contains: () => false } }; };
+  let clockMs = 1000; tryG(() => GH._dev.clock(() => clockMs));
+  const recG = () => { const c = rec(); c.images = []; c.ops = []; c.globalCompositeOperation = 'source-over';
+    const fr = c.fillRect; c.fillRect = function (x, y, w, h) { if (w === h) c.ops.push('dot'); return fr.apply(c, arguments); };
+    c.stroke = function () { c.ops.push('stroke'); }; c.clip = function () { c.ops.push('clip'); }; c.arc = function (x, y, rr) { c.lastArc = { x, y, r: rr }; };
+    c.drawImage = function (im, x, y, w, h) { c.ops.push('image'); c.images.push({ x, y, w, h, alpha: c.globalAlpha, mode: c.globalCompositeOperation, clipArc: c.ops.includes('clip') ? c.lastArc : null }); }; return c; };
+  const gdrawG = (L, R) => { const c = recG(); P.get('gonio').draw(c, W, H, Tk, bundle({ L: L || gL, R: R || gR, stereo: null })); return c; };
+  /* the checks below were written for a point painting at its own position and a 0.12 band; both numbers are live,
+     so they are set to that here and the shipped values are checked on their own first */
+  const shipped = tryG(() => ({ reach: GH.state().reach, centre: GH.state().centre }), {});
+  ok('as shipped, a point paints at reach times its sideways position: the picture pixel there is revealed and the one under the point is not',
+     tryG(() => { const L = new Uint8Array(NS).fill(128), R = new Uint8Array(NS).fill(128); for (let i = 0; i < NS; i += step) { L[i] = 148; R[i] = 108; }
+       GH.set(pic(255), 'two-halves.png'); gdrawG(L, R); const u = 40 / 128 * .66, at = x => GH._dev.at(Math.floor((x + 1) * .5 * 192), 96);
+       return shipped.reach > 1 && shipped.reach * u < .95 && at(u * shipped.reach) === 1 && at(u) === 0; }, false) === true,
+     'reach ' + shipped.reach + ': the paint landed under the point, or nowhere');
+  tryG(() => { GH.reach = 1; GH.centre = .12; GH.set(pic(255), 'two-halves.png'); clockMs = 1000; GH._dev.clock(() => clockMs); });
+  const f0 = tryG(() => GH.state().frames, -1);
+  const lit = tryG(() => gdrawG(), null);
+  ok('with a picture: the points sit exactly where they sat without one',
+     !!lit && lit.dots.length === want.length && lit.dots.every((d, i) => near(d.x, want[i].x) && near(d.y, want[i].y)),
+     'the picture moved the trace: ' + (lit ? lit.dots.length + ' points' : 'the draw threw'));
+  ok('with a picture: the trace is still the instrument, every point 1.4 px in the accent colour',
+     !!lit && lit.dots.length > 400 && lit.dots.every(d => d.w === 1.4 && d.col === Tk.ac),
+     'a point changed size or colour: ' + JSON.stringify(lit && [...new Set(lit.dots.map(d => d.w + ' ' + d.col))].slice(0, 4)));
+  const gain = tryG(() => GH.state().gain, 0);
+  ok('with a picture: the layer is laid ONCE per frame, over the circle\'s bounding square, at the stated strength',
+     !!lit && lit.images.length === 1 && near(lit.images[0].x, cx - r) && near(lit.images[0].y, cy - r) && near(lit.images[0].w, 2 * r) && near(lit.images[0].h, 2 * r)
+       && gain > 0 && gain <= 1 && lit.images[0].alpha === gain,
+     'layer draws: ' + JSON.stringify(lit && lit.images) + ', gain ' + gain);
+  /* BEHIND, not over (keeper, having seen it drawn over the meter): the layer is the first thing drawn after the
+     phosphor fill, before the ring's stroke and before any point; it is clipped to the meter's circle; and it is laid
+     with 'lighten' so it cannot cover the trace's fading trails. Afterwards the context is back to plain drawing. */
+  ok('the picture is drawn BEHIND the meter: before the ring and every point, clipped to the circle, laid with lighten',
+     !!lit && lit.ops.indexOf('image') >= 0 && lit.ops.indexOf('image') < lit.ops.indexOf('stroke') && lit.ops.indexOf('image') < lit.ops.indexOf('dot')
+       && lit.ops.indexOf('clip') >= 0 && lit.ops.indexOf('clip') < lit.ops.indexOf('image') && !!lit.images[0].clipArc && near(lit.images[0].clipArc.x, cx) && near(lit.images[0].clipArc.y, cy) && near(lit.images[0].clipArc.r, r)
+       && lit.images[0].mode === 'lighten' && lit.globalCompositeOperation === 'source-over' && lit.globalAlpha === 1,
+     'order ' + JSON.stringify(lit && lit.ops.slice(0, 6)) + ', layer ' + JSON.stringify(lit && lit.images[0]) + ', left in mode ' + (lit && lit.globalCompositeOperation));
+  ok('CONTROL: with no picture the same recorder sees no layer drawn', !!plain && tryG(() => { GH.clear(); const c = gdrawG(); GH.set(pic(255), 'two-halves.png'); clockMs = 1000; GH._dev.clock(() => clockMs); return c.images.length; }, -1) === 0,
+     'a layer was drawn with no picture loaded');
+  const relit = tryG(() => gdrawG(), null);
+  /* a picture pixel under a plotted point, and one no point can reach (the
+     corner needs a - b and a + b both at 1.5, outside what samples give) */
+  const cell = o => [Math.floor((o.u + 1) * .5 * 192), Math.floor((o.v + 1) * .5 * 192)];
+  const hitL = want.find(o => o.u < -.2 && o.u > -.9 && Math.abs(o.v) < .9), hitR = want.find(o => o.u > .2 && o.u < .9 && Math.abs(o.v) < .9);
+  const at = (o) => tryG(() => GH._dev.at(cell(o)[0], cell(o)[1]), -1);
+  ok('a picture pixel under a point is fully revealed, and the far corner no point reaches is not',
+     !!relit && !!hitL && !!hitR && at(hitL) === 1 && at(hitR) === 1 && tryG(() => GH._dev.at(0, 0), -1) === 0 && tryG(() => GH._dev.at(191, 191), -1) === 0,
+     'revealed ' + (hitL && at(hitL)) + ' and ' + (hitR && at(hitR)) + ', corners ' + tryG(() => GH._dev.at(0, 0), -1) + ' ' + tryG(() => GH._dev.at(191, 191), -1));
+  const pxAt = (o) => { const im = offscreen.last; if (!im) return null; const [x, y] = cell(o), i = (y * 192 + x) * 4; return [im.data[i], im.data[i + 1], im.data[i + 2], im.data[i + 3]]; };
+  const pl = hitL && pxAt(hitL), pr = hitR && pxAt(hitR), pc = offscreen.last ? offscreen.last.data[3] : -1;
+  ok('what the panel hands over: red and opaque under a point on the left, blue on the right, transparent in the unreached corner',
+     !!pl && !!pr && pl[0] === 255 && pl[2] === 0 && pl[3] === 255 && pr[0] === 0 && pr[2] === 255 && pr[3] === 255 && pc === 0,
+     'left ' + JSON.stringify(pl) + ', right ' + JSON.stringify(pr) + ', corner alpha ' + pc);
+  /* the fade, on the harness's clock: five quiet frames 500 ms apart is one
+     holdSec (2.5 s). A quiet signal plots only the centre. */
+  const quietL = new Uint8Array(NS).fill(128), quietR = new Uint8Array(NS).fill(128);
+  const hold = tryG(() => GH.state().holdSec, 0);
+  const paintedWide = tryG(() => GH.state().painted, 0);
+  for (let i = 0; i < 5; i++) { clockMs += hold * 200; tryG(() => gdrawG(quietL, quietR)); }
+  const half = hitL ? at(hitL) : -1;
+  ok('left alone for holdSec, a revealed pixel has lost half its strength, and so has the centre: a quiet trace does not hold it',
+     hold > 0 && Math.abs(half - .5) < .01 && Math.abs(tryG(() => GH._dev.at(96, 96), -1) - .5) < .01,
+     'after ' + hold + ' s: ' + half + ' (want 0.5), centre ' + tryG(() => GH._dev.at(96, 96), -1));
+  ok('CONTROL: the same wait with holdSec set to 120 leaves it nearly full, so the check above depends on the hold',
+     tryG(() => { GH.set(pic(255), 'two-halves.png'); GH.holdSec = 120; gdrawG(); for (let i = 0; i < 5; i++) { clockMs += 500; gdrawG(quietL, quietR); } const v = GH._dev.at(cell(hitL)[0], cell(hitL)[1]); GH.holdSec = hold; return v; }, -1) > .95,
+     'a 120 s hold faded as fast as a 2.5 s one');
+  /* ONE long gap, as when a tab comes back from the background: the fade counts all of it (peer review, 2026-12-11:
+     it was capped at one second, so half a minute away left the ghost at three quarters strength) */
+  ok('after ONE gap of 30 s with nothing drawn, a revealed pixel is gone, not merely one second older',
+     tryG(() => { GH.set(pic(255), 'two-halves.png'); gdrawG(); const before = GH._dev.at(cell(hitL)[0], cell(hitL)[1]); clockMs += 30000; gdrawG(quietL, quietR); const after = GH._dev.at(cell(hitL)[0], cell(hitL)[1]); return before === 1 && after < .01; }, false) === true,
+     'a 30 s gap was counted as about one second');
+  for (let i = 0; i < 40; i++) { clockMs += 1000; tryG(() => gdrawG(quietL, quietR)); }
+  const paintedQuiet = tryG(() => GH.state().painted, -1);
+  ok('left alone for long enough she is gone: the pixel is at 0 and nothing at all is still painted',
+     hitL && at(hitL) === 0 && paintedWide > 2000 && paintedQuiet === 0,
+     'pixel ' + (hitL && at(hitL)) + ', painted ' + paintedWide + ' when wide, ' + paintedQuiet + ' after the wait');
+  /* THE QUIET CENTRE (same ledger): a point inside the centre band paints
+     only as strongly as the trace is open, and open is the share of this
+     frame's points outside the band, doubled, capped at 1. */
+  const cb = tryG(() => GH.state().centre, -1);
+  tryG(() => { GH.set(pic(255), 'two-halves.png'); clockMs += 16; });
+  tryG(() => gdrawG(quietL, quietR));
+  ok('a trace that sits wholly in the centre reveals NOTHING: open 0, no pixel painted, the trace still plotted',
+     cb > 0 && tryG(() => GH.state().open, -1) === 0 && tryG(() => GH.state().painted, -1) === 0 && tryG(() => GH._dev.at(96, 96), -1) === 0 && tryG(() => GH.state().points, 0) === want.length,
+     'centre ' + cb + ', state ' + JSON.stringify(tryG(() => GH.state(), null)));
+  ok('CONTROL: with the band switched off (centre 0) the same quiet trace DOES paint the middle',
+     tryG(() => { GH.centre = 0; GH.set(pic(255), 'two-halves.png'); gdrawG(quietL, quietR); const v = GH._dev.at(96, 96); GH.centre = cb; return v; }, -1) === 1,
+     'the middle stayed unpainted with no band: the check above would pass on a ghost that never paints');
+  /* one decimated point in four out at u = 0.31, the rest dead centre: a quarter outside, so open is one half */
+  const qL = new Uint8Array(NS).fill(128), qR = new Uint8Array(NS).fill(128);
+  for (let i = 0, k = 0; i < NS; i += step, k++) if (k % 4 === 0) { qL[i] = 158; qR[i] = 98; }
+  tryG(() => { GH.set(pic(255), 'two-halves.png'); gdrawG(qL, qR); });
+  const openQ = tryG(() => GH.state().open, -1), uQ = (158 - 98) / 128 * .66, cellQ = [Math.floor((uQ + 1) * .5 * 192), 96];
+  ok('a quarter of the points outside the band: EVERYTHING paints at half strength, centre and outside alike, so no stripe',
+     Math.abs(openQ - .5) < .01 && Math.abs(tryG(() => GH._dev.at(96, 96), -1) - openQ) < 1e-6 && tryG(() => GH._dev.at(cellQ[0], cellQ[1]), -1) === tryG(() => GH._dev.at(96, 96), -2),
+     'open ' + openQ + ', centre ' + tryG(() => GH._dev.at(96, 96), -1) + ', outside ' + tryG(() => GH._dev.at(cellQ[0], cellQ[1]), -1));
+  const mid = want.find(o => Math.abs(o.u) < cb * .8 && Math.abs(o.v) < .9);
+  tryG(() => { GH.set(pic(255), 'two-halves.png'); gdrawG(); });
+  ok('a wide trace is fully open and fills the centre too',
+     tryG(() => GH.state().open, -1) === 1 && !!mid && at(mid) === 1,
+     'open ' + tryG(() => GH.state().open, -1) + ', a centre pixel under a point ' + (mid ? at(mid) : 'none in the fixture'));
+  tryG(() => { GH.set(pic(255), 'two-halves.png'); clockMs += 16; });
+  const litAgain = tryG(() => gdrawG(), null);
+  const dot = 1.4;
+  /* a point well inside a half must take that half's colour; the middle
+     column of the picture is left out so a boundary pixel cannot decide it,
+     and so is anything above or below the picture's square (v beyond 1),
+     which keeps the accent by design and is checked next */
+  const all = !!lit && lit.dots.map((d, i) => ({ d, u: want[i].u, v: want[i].v }));
+  const inside = !!all && all.filter(o => Math.abs(o.u) > .05 && Math.abs(o.u) < .95 && Math.abs(o.v) < .95);
+  const outside = !!all && all.filter(o => Math.abs(o.v) > 1.02 || Math.abs(o.u) > 1.02);
+  ok('with a picture: a point beyond the square the picture covers is still plotted, in the accent colour',
+     !!outside && outside.length > 0 && outside.every(o => o.d.col === Tk.ac),
+     'no point fell outside the square (the fixture cannot test this), or one changed colour: ' + (outside ? outside.length : 'threw'));
+  const st = tryG(() => GH.state(), {});
+  ok('state() counts what was drawn: points, lit no greater than points, painted pixels, one frame since the picture was set',
+     !!litAgain && st.points === want.length && st.lit > 0 && st.lit <= st.points && st.painted > 2000 && st.painted <= 192 * 192 && st.frames === 1 && f0 === 0,
+     JSON.stringify(st) + ' after one draw of ' + want.length + ' points');
+  ok('with a picture: the panel says so in words', !!lit && lit.words.some(s => /picture painted by the trace/.test(s)),
+     'no label: ' + JSON.stringify(lit && lit.words));
+  ok('the four numbers chosen by eye are live and refuse nonsense',
+     tryG(() => { GH.brush = 9; GH.gain = .8; GH.holdSec = 6; GH.centre = .3; const a = [GH.brush, GH.gain, GH.holdSec, GH.centre]; GH.brush = -3; GH.gain = 4; GH.holdSec = 0; GH.centre = 5; const b = [GH.brush, GH.gain, GH.holdSec, GH.centre]; GH.brush = 5; GH.gain = gain; GH.holdSec = hold; GH.centre = cb; GH.reach = 40; if (GH.reach !== 1) return false; return JSON.stringify(a) === '[9,0.8,6,0.3]' && JSON.stringify(b) === '[9,0.8,6,0.3]'; }, false),
+     'brush, gain or holdSec could not be set, or took a negative, an over-strength or a zero');
+
+  tryG(() => GH.set(pic(0), 'all-holes.png'));
+  const holes = tryG(() => gdrawG(), null);
+  ok('a fully transparent picture reveals nothing: no pixel painted, lit is 0, the trace unchanged',
+     !!holes && holes.dots.length === want.length && holes.dots.every(d => d.col === Tk.ac) && tryG(() => GH.state().lit, -1) === 0 && tryG(() => GH.state().painted, -1) === 0,
+     'a hole was painted: painted ' + tryG(() => GH.state().painted, -1) + ', lit ' + tryG(() => GH.state().lit, -1));
+  /* THE SHARP PICTURE (2026-12-12, keeper: "really, really, really refined and polished", "we were pretty close").
+     A picture given as an IMAGE (the menu's bitmap) is also kept at up to 768 px, and each frame the 192 reveal is
+     scaled up and the sharp picture laid through it; the meter draws THAT canvas. Raw pixels keep the old path, which
+     is the control: the same frame then draws the 192 canvas. Every canvas here gets an id and records what is drawn
+     into it, so which canvas reached the meter is read, not inferred. Shown failing on the old source (no `sharp` in
+     state(), and the meter draws the 192 canvas for an image too).
+     What these CANNOT see: how it looks. Smoothing, 'copy' and 'source-in' are a real browser's; that needs an eye. */
+  {
+    let nextId = 0; const made = [];
+    global.document.createElement = () => { const oc = ctx(); const cvs = { id: ++nextId, width: 0, height: 0, style: {}, draws: [],
+        getContext: () => oc, toDataURL: () => 'data:image/png;base64,' + 'A'.repeat(cvs.width), appendChild() {}, classList: { add() {}, remove() {}, contains: () => false } };
+      oc.globalCompositeOperation = 'source-over';
+      oc.drawImage = function (im, ...a) { cvs.draws.push({ im, mode: oc.globalCompositeOperation, args: a }); };
+      oc.putImageData = () => {}; made.push(cvs); return cvs; };
+    const imgSrc = side => ({ naturalWidth: side, naturalHeight: side });
+    const drawFrame = () => { const c = recG(); const seen = []; const d0 = c.drawImage; c.drawImage = function (im) { seen.push(im); return d0.apply(c, arguments); };
+      P.get('gonio').draw(c, W, H, Tk, bundle({ L: gL, R: gR, stereo: null })); return seen; };
+
+    const okImg = tryG(() => GH.set(imgSrc(1024), 'claudia.png'), false);
+    const st1 = tryG(() => GH.state(), {});
+    ok('a picture given as an image keeps a SHARP copy at 768 px, while the reveal is still worked out at 192',
+       okImg === true && st1.sharp === 768 && st1.size === 192,
+       'set ' + JSON.stringify(okImg) + ', state ' + JSON.stringify({ sharp: st1.sharp, size: st1.size }) + ' (the old source has no sharp copy)');
+    const seen = tryG(drawFrame, []);
+    const work = seen.length === 1 && seen[0] && seen[0].draws ? seen[0] : null;
+    const hiCv = made.find(m => m.width === 768 && m.draws.length === 1 && m.draws[0].im && m.draws[0].im.naturalWidth === 1024);
+    ok('each frame the meter draws ONE canvas, and it is the sharp picture laid through the reveal: the 192 layer scaled up by copy, then the 768 picture source-in',
+       !!work && !!hiCv && work.width === 768 && work.draws.length === 2
+         && work.draws[0].mode === 'copy' && work.draws[0].im.width === 192 && work.draws[0].args[2] === 768
+         && work.draws[1].mode === 'source-in' && work.draws[1].im === hiCv,
+       'the meter drew ' + seen.length + ' image(s); the one drawn ' + (work ? 'took ' + JSON.stringify(work.draws.map(d => [d.mode, d.im && (d.im.width || d.im.naturalWidth)])) : 'was not a work canvas (the old source lays the 192 canvas itself)'));
+    ok('the sharp picture is stored when storage takes it, so a reload keeps it sharp',
+       typeof store['dw-gonio-ghost'] === 'string' && store['dw-gonio-ghost'].length === 'data:image/png;base64,'.length + 768,
+       'stored ' + (typeof store['dw-gonio-ghost'] === 'string' ? store['dw-gonio-ghost'].length + ' characters' : 'nothing'));
+    const realSet = global.localStorage.setItem;
+    global.localStorage.setItem = (k, v) => { if (String(v).length > 500) throw new Error('quota'); store[k] = String(v); };
+    tryG(() => GH.set(imgSrc(1024), 'claudia-big.png'));
+    global.localStorage.setItem = realSet;
+    ok('CONTROL: storage refusing the sharp copy keeps the 192 copy instead of nothing',
+       typeof store['dw-gonio-ghost'] === 'string' && store['dw-gonio-ghost'].length === 'data:image/png;base64,'.length + 192 && store['dw-gonio-ghost-name'] === 'claudia-big.png',
+       'stored ' + (typeof store['dw-gonio-ghost'] === 'string' ? store['dw-gonio-ghost'].length + ' characters' : 'nothing') + ' after the big copy was refused');
+    ok('a small picture is not enlarged past its own size (300 px stays 300), nor kept under the reveal size (100 px gives 192)',
+       tryG(() => { GH.set(imgSrc(300), 's.png'); const a = GH.state().sharp; GH.set(imgSrc(100), 't.png'); return [a, GH.state().sharp]; }, []).join() === '300,192',
+       'sharp sizes ' + JSON.stringify(tryG(() => GH.state().sharp, null)));
+    tryG(() => GH.set(pic(255), 'two-halves.png'));
+    const seenRaw = tryG(drawFrame, []);
+    ok('CONTROL: raw pixels keep the old path: no sharp copy, and the meter lays the 192 canvas itself',
+       tryG(() => GH.state().sharp, -1) === 0 && seenRaw.length === 1 && !!seenRaw[0] && seenRaw[0].width === 192 && !(seenRaw[0].draws && seenRaw[0].draws.length),
+       'sharp ' + tryG(() => GH.state().sharp, -1) + ', drawn ' + JSON.stringify(seenRaw.map(s => s && s.width)));
+    ok('clear() drops the sharp copy too',
+       tryG(() => { GH.set(imgSrc(1024), 'c.png'); GH.clear(); return GH.state().sharp; }, -1) === 0,
+       'a sharp copy outlived clear()');
+  }
+  tryG(() => { GH.reach = shipped.reach; GH.centre = shipped.centre; });
+  tryG(() => GH._dev.clock(null)); global.document.createElement = realCreate;
+
+  store['dw-gonio-ghost'] = 'data:image/png;base64,AAAA'; store['dw-gonio-ghost-name'] = 'planted.png';
+  const owner = {};
+  ok('a temporary meter drawing releases only its own pixels, keeping saved art',
+    tryG(() => { GH.set(pic(255),'star',{persist:false,owner}); GH.clear(owner);
+      return !GH.state().on && store['dw-gonio-ghost-name'] === 'planted.png'; },false),
+    'the star was left in place or deleting it erased a stored picture');
+  ok('a later user picture survives restore even with exactly the same name',
+    tryG(() => { GH.set(pic(255),'star',{persist:false,owner}); GH.set(pic(255),'star');
+      GH.clear(owner); return GH.state().on && GH.state().name==='star'; },false),
+    'the cleanup took a replacement picture');
+  tryG(() => GH.clear());
+  const after = tryG(gdraw, null);
+  ok('clear(): no picture, the stored copy is gone, and the old drawing is back point for point',
+     tryG(() => GH.state().on, true) === false && !('dw-gonio-ghost' in store) && !('dw-gonio-ghost-name' in store)
+       && !!after && !!plain && after.dots.length === plain.dots.length
+       && after.dots.every((d, i) => d.x === plain.dots[i].x && d.y === plain.dots[i].y && d.w === 1.4 && d.col === Tk.ac)
+       && !after.words.some(s => /picture/.test(s)),
+     'state ' + JSON.stringify(tryG(() => GH.state(), null)) + ', stored keys ' + JSON.stringify(Object.keys(store).filter(k => /ghost/.test(k))));
+  ok('set() refuses what is not a picture and leaves the meter as it was',
+     tryG(() => GH.set(null), 'threw') === false && tryG(() => GH.set({ data: new Uint8ClampedArray(4), width: 0, height: 0 }), 'threw') === false
+       && tryG(() => GH.state().on, true) === false,
+     'a non-picture was accepted or threw');
+
+  /* the menu, read from the dashboard source (DECKWAVE_DASH_SRC) */
+  const gs = dashSrc.indexOf("select('meter ghost'"), ge = gs < 0 ? -1 : dashSrc.indexOf("select('density'", gs);
+  const gblock = gs < 0 || ge < 0 ? '' : dashSrc.slice(gs, ge);
+  ok('the picker is a "meter ghost" menu in Settings › Look, taking image files',
+     /\}, fill\(\), GRP\.look\);/.test(gblock) && /accept = 'image\/\*'/.test(gblock),
+     gblock ? 'the menu is not in GRP.look or does not ask for images' : 'no meter ghost menu in the dashboard');
+  ok('CONTROL then claim: the menu reads the picture here (createImageBitmap) and sends it nowhere',
+     /createImageBitmap/.test(gblock) && !/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|\.src = 'http/.test(gblock),
+     gblock ? 'a network call sits inside the picture menu' : 'no menu to read');
 }
 
 lateChecks.then(() => {

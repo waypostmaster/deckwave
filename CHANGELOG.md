@@ -3,6 +3,16 @@
 Versions are recorded here and in the package filename. Earlier packages from
 the 2026-08-17 session were overwritten in place and no longer exist — this
 file begins the lineage that will be preserved.
+
+## 0.9.0 · The Claudia Update · 2026-12-13
+
+- A welcome to the Claudiaverse, written with Astra Bell, in the set column of **DECKWAVE.FM**.
+- Reopen the welcome above the track list. Try the editable BY NAME example with Find in folder.
+- Pick a folder and start a local set with optional video and a trace-painted meter star. Restore the original panel arrangement at any time.
+- Paste YouTube links or IDs to build a running order from local recordings. Review skipped lines before playing or applying the unplayed matches.
+- Now Playing links back to the original for a unique local ID. A cyan lamp turns amber on the first detected bass hit. The video player connects to YouTube only when you ask.
+- No changes to audio processing, beat detection or stretch limits.
+
 ## 0.8.2 — 2026-09-03 · 0.8.1 did not boot
 
 **0.8.1 as tagged went to GitHub Pages with a page that could not boot.**

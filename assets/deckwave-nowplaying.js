@@ -106,7 +106,7 @@ function drawBars(D) {
    on the one surface whose whole job is naming what is playing.
    panel-route.js documents this exact bug family; this module had copied
    the double-strip without the workaround (ultra review F2, ledger 104). */
-const clean = n => n.replace(/^[^-]+ - /, '').replace(/^[^-]+ - /, '').replace(/^\d+\s+/, '');
+const clean = n => (window.DWTITLE && window.DWTITLE(n)) || n.replace(/^[^-]+ - /, '').replace(/^[^-]+ - /, '').replace(/^\d+\s+/, '');
 
 /* Same reasoning as the dashboard's: a track name is not trusted input. It
    comes from a filename or from a loaded score, and lands in innerHTML. */

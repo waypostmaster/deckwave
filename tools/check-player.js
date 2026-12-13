@@ -711,6 +711,21 @@ const x = mk('x', 200);
   ok('[text] a rhythm-extractor throw is re-thrown BEFORE the record is cached',
      src.indexOf('if (rhythmErr) throw') > 0 && src.indexOf('if (rhythmErr) throw') < src.indexOf('await DB.put(rec)'),
      'a track whose rhythm extraction threw would be cached forever as bpm 0 and vanish from every set');
+  /* 2026-12-11 (ledger 164): the failure line names the track's length and
+     carries only the first line of the cause. The function is extracted and
+     RUN on the abort text the keeper pasted. */
+  {
+    const fm = src.match(/function DW_failLine\(err, dur\) \{[\s\S]*?\n\}/);
+    let fl = null; try { fl = fm ? eval('(' + fm[0] + ')') : null; } catch (e) {}
+    const run = (e, d) => { try { return fl(e, d); } catch (x) { return 'threw ' + x.message; } };
+    const abort = 'abort(undefined) at Error at jsStackTrace (http://127.0.0.1:8777/vendor/essentia-wasm.web.js:27:35502) at stackTrace (http://127.0.0.1:8777/vendor/essentia-wasm.web.js:27:35670)';
+    const got = fl ? run(new Error(abort), 3622.4) : 'no function';
+    ok('an analysis failure says how long the track is and gives the cause in one line, with no stack trace',
+       got === 'the track is 60 min 22 s long · the analyser stopped with: abort(undefined)' && !/http|jsStackTrace/.test(got)
+         && run('plain string', NaN) === 'the track is length unknown · the analyser stopped with: plain string' && /unknown$/.test(run(null, 10))
+         && /throw new Error\('rhythm extraction failed: ' \+ DW_failLine\(rhythmErr, dur\)\)/.test(src),
+       'got: ' + got + ' | ' + (fl ? run('plain string', NaN) : ''));
+  }
 
   console.log('\n── blend / later / reorder-now clicked, then ▶ on another set ──');
   /* ultracode review 2026-10-22 (engine-02). blendNow(), queueNext() and

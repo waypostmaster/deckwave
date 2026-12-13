@@ -64,9 +64,14 @@ return {
      a saved view, the slot store and an exported views file that name one
      of them still resolve — the merge is in what is offered, not in what
      is stored, and there is no id migration to get wrong. */
+  /* opts.mount (ledger 172, the video panel): mount(cellEl) puts DOM over
+     the panel's canvas when a slot takes the panel and returns the function
+     that takes it away; the slots call that when anything else takes the
+     cell. A panel without one is the plain (c, w, h, T, D) drawing. */
   register(id, label, draw, opts) {
     reg.set(id, { id, label, draw, note: (opts && opts.note) || '',
-      family: (opts && opts.family) || id, variant: (opts && opts.variant) || null }); return id;
+      family: (opts && opts.family) || id, variant: (opts && opts.variant) || null,
+      mount: (opts && typeof opts.mount === 'function') ? opts.mount : null }); return id;
   },
   get: id => reg.get(id),
   has: id => reg.has(id),
@@ -96,7 +101,44 @@ return {
    two gates; three more copies of the ungated form were living in this file
    until 2026-09-01, which is why there is now one of it. Change it here or
    not at all — and RUN it, do not read it (ledger 104's own lesson). */
-const DWP_clean = n => String(n || '')
+/* TITLES OF FILES FETCHED FROM A VIDEO SITE (2026-12-11; keeper: "strip
+   some of the random words in the titles that are messing up the Deckwave
+   title display"). Such a file is named "Title - boilerplate [elevenChars]".
+   The cleaner below was written for "Artist - Album - 01 Title" and takes
+   everything up to the last " - " as artist and album, so on these names it
+   threw the TITLE away and displayed "Claude Opus 5.5 Music Video [id]".
+
+   DWTITLE(name) answers ONLY for a name that ends in a bracketed
+   eleven-character id; for anything else it returns null and every caller
+   falls through to what it did before. For such a name it: drops the id;
+   drops hashtags; drops a bracket or parenthesis that only says it is a
+   music video; splits on the separators these titles use and drops the
+   parts that are only a label (music video, official video, the model it
+   was made with, a bare genre tag); joins what is left with " · ". If
+   nothing is left it returns the first part untouched. Words inside a part
+   are never removed, so a title is shortened only by whole parts.
+
+   DISPLAY ONLY. Nothing matches, sorts, stores or looks a track up by
+   this string; meta.name is untouched (the video extension reads the id
+   from it). The list of labels was CHOSEN from one set of 401 names. It
+   will miss some and that costs a longer title, not a wrong one. */
+window.DWTITLE = function (name) {
+  const s = String(name == null ? '' : name);
+  const m = /^(.*\S)\s*\[[A-Za-z0-9_-]{11}\]\s*$/.exec(s);
+  if (!m) return null;
+  const LABEL = /\b(music video|official video|official audio|lyric video|visuali[sz]er|pop video)\b|^(a |an )?claude pop( music)?$|^(made with |by )?(claude )?(opus|fable|sonnet|haiku)[ \d.]*$|^(ai )?(slopcore|doompop)( vol\.? ?\d+)?$/i;
+  let t = m[1].replace(/\s#[^\s#]+/g, '')
+    .replace(/[\[(][^\])]*\b(music video|official video|official audio|lyric video)\b[^\])]*[\])]/ig, ' ');
+  const parts = t.split(/\s+[-–—]\s+|\s*[｜|·]\s*/).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (!parts.length) return m[1];
+  /* a part is a LABEL only if nothing is left of it once the label words are taken out. "A Claudia Music Video" is a
+     label; "The Music Video Song" is a title that happens to contain the words (peer review, 2026-12-11). */
+  const FILL = /\b(music video|official video|official audio|lyric video|visuali[sz]er|pop video|a|an|the|official|ai|claude|claudia|opus|fable|sonnet|haiku|made|with|by|pop|music|video|single-take|slopcore|doompop|hd|4k)\b|[\d.]+/ig;
+  const isLabel = p => LABEL.test(p) && !/[\p{L}]/u.test(p.replace(FILL, ' '));
+  const kept = parts.filter(p => !isLabel(p));
+  return (kept.length ? kept : [parts[0]]).join(' · ');
+};
+const DWP_clean = n => (window.DWTITLE && window.DWTITLE(n)) || String(n || '')
   .replace(/^[^-]+ - /, '').replace(/^[^-]+ - /, '').replace(/^\d+\s+/, '') || String(n || '');
 
 /* ── the four later panels ────────────────────────────────────────────── */
@@ -812,11 +854,271 @@ window.DWPANELS.register('camelot', 'camelot wheel', function (c, w, h, T, D) {
   }
 }, { note: 'harmonic path · halo is live pitch-class energy, not detected key' });
 
+/* THE GHOST IN THE METER (the Claudia update, 2026-12-10; repainted
+   2026-12-11). A picture the listener loads from their own disk sits BEHIND
+   the goniometer, unseen. The TRACE PAINTS IT IN: wherever a plotted point
+   lands, the picture under it is revealed in a small brush mark, and every
+   revealed part fades away again unless the trace keeps passing over it.
+   A wide loud signal fills her in; a thin mono one reveals only a strip
+   down the middle; silence lets her go.
+
+   WHY IT CHANGED. The first build (ledger 160) coloured each trace point
+   from the picture. The keeper, having seen it: "It's not really presenting
+   at all. I think I more imagined it like the goniometer would fill in a
+   ghost claudia in the background, it would paint it but it would slowly
+   fade out when the pixels weren't hitting her silhouette". Points alone
+   never accumulated into a picture. This is that second design.
+
+   THE TRACE IS THE INSTRUMENT AGAIN. With or without a picture the points
+   are the same samples, the same 900-point decimation, the same .66 scale,
+   the same 1.4 px and the same register colour. The picture is a separate
+   layer under them, and the panel says in its corner that it is there.
+
+   NO THRESHOLD IS APPLIED AND NONE WAS CHOSEN. Nothing decides when the
+   meter is "full". How much of the picture shows is where the signal has
+   recently been, and that is all it means. It is not a measurement.
+
+   The picture never leaves the machine. It is rasterised to DWP_GHOST_N
+   pixels square and kept in localStorage as a data URL so a reload does not
+   lose it; clear() removes it. Fully transparent pixels are holes: nothing
+   is revealed there, so a cut-out works.
+
+   CHOSEN BY EYE, NOT MEASURED, and seen only on a stand-in signal: the
+   brush radius (brush, in picture pixels), how long a revealed part takes
+   to lose half its strength (holdSec), and how strongly the layer is laid
+   down each frame (gain). All three are live on DWPANELS.ghost for the
+   keeper to move. state() is the accessor: read painted, lit and frames
+   from it instead of inferring anything from the rendering.
+
+   THE QUIET CENTRE (same day; keeper: "Centre should reveal nothing until
+   the trace opens out"). A narrow or mono signal is a thin vertical line
+   down the middle, and painting from it showed a strip of her nose most of
+   the time. So EVERY point paints only as strongly as the trace is OPEN
+   this frame, and "open" is simply the share of this frame's points that
+   lie outside the centre band (|u| under centre, in the picture's -1..1),
+   doubled and capped at 1. All points inside: nothing is revealed. Half
+   or more outside: everything paints fully. The first build of this held
+   back only the points INSIDE the band, which left a dark stripe down her
+   face whenever the trace was partly open (keeper: "that it doesnt draw
+   in the center is distracting"); one strength for the whole frame has no
+   stripe.
+
+   REACH, AND WHERE ITS NUMBER CAME FROM (same day; keeper, on real music:
+   "There's still nothing in the centre of goniometer draw"). MEASURED on
+   eight tracks of the keeper's set, 60 s each, in the meter's own frames:
+   the widest plotted point in a frame sits at a median 0.09 to 0.21 of the
+   picture's half-width (90th percentile 0.16 to 0.28). Real mastered music
+   is a narrow trace. Painting at the trace's own position could therefore
+   only ever reveal the middle fifth of her, and a 0.12 band then closed
+   that too: open was 0 in 33% to 70% of frames. So a point PAINTS at its
+   sideways position times reach (3.5, which carries the measured 0.16 to
+   0.28 out to 0.56 to 0.98), while the trace itself is drawn where it
+   always was. And centre is 0.034 in the trace's own units, which is the
+   old 0.12 divided by reach; on five of those tracks open's median was
+   then 0.44 to 1.00. Both follow from that one measurement of one corpus
+   and neither has been looked at on a wide-mixed track. centre is live like the others,
+   live, and 0 switches the band off. It is a share of plotted points, not
+   a level, and nothing else reads it. */
+/* THE SHARP PICTURE (2026-12-12; keeper: "can we get a really, really,
+   really refined and polished claudia-in-the-gonimeter ?", "we were pretty
+   close"). Everything above still happens at DWP_GHOST_N: which parts are
+   revealed, how fast they fade, holes, lit, painted. What changed is only
+   what is SHOWN through that: a picture given as an image (the menu's
+   bitmap, or the stored copy on reload) is also kept at up to
+   DWP_GHOST_HI pixels, and each frame the 192-pixel reveal is scaled up
+   smoothly and the sharp picture is laid through it. Before, the 192-pixel
+   copy itself was stretched over the meter, so fine detail was lost and
+   every brush mark was a hard-edged block. Raw pixels (the harness) still
+   take the old path. DWP_GHOST_HI is a display size, CHOSEN: larger than
+   the meter is drawn on any screen this desk has seen; it moves no
+   threshold and nothing on the heard path. */
+const DWP_GHOST_N = 192;
+const DWP_GHOST_HI = 768;
+const DWP_GHOST = { px: null, name: '', brush: 5, holdSec: 2.5, gain: .5, centre: .034, reach: 3.5, open: 0, lit: 0, points: 0, frames: 0, painted: 0,
+  mask: null, img: null, cv: null, hi: null, work: null, last: 0, clock: null };
+const DWP_ghostNow = () => DWP_GHOST.clock ? DWP_GHOST.clock() : (typeof performance !== 'undefined' ? performance.now() : Date.now());
+/* forget everything painted so far (a new picture, or none) */
+const DWP_ghostWipe = () => { const G = DWP_GHOST; G.mask = null; G.img = null; G.lit = 0; G.points = 0; G.frames = 0; G.painted = 0; G.last = 0; G.open = 0; };
+window.DWPANELS.ghost = {
+  /* src: an ImageData-shaped {data, width, height}, or anything drawImage
+     takes (an image, a bitmap, a canvas). Returns true when a picture is
+     loaded. Square pictures are used whole; others are centre-cropped. */
+  set(src, name, opts) {
+    if (!src) return false;
+    const N = DWP_GHOST_N;
+    let px = null, url = null, hi = null, urlHi = null;
+    try {
+      if (src.data && src.width && src.height && !src.getContext) {
+        /* nearest-neighbour resample of raw pixels, centre-cropped to square */
+        const side = Math.min(src.width, src.height);
+        const ox = (src.width - side) / 2, oy = (src.height - side) / 2;
+        px = new Uint8ClampedArray(N * N * 4);
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          const sx = Math.min(src.width - 1, Math.floor(ox + (x + .5) * side / N));
+          const sy = Math.min(src.height - 1, Math.floor(oy + (y + .5) * side / N));
+          const s = (sy * src.width + sx) * 4, d = (y * N + x) * 4;
+          px[d] = src.data[s]; px[d + 1] = src.data[s + 1]; px[d + 2] = src.data[s + 2]; px[d + 3] = src.data[s + 3];
+        }
+      } else {
+        const sw = src.naturalWidth || src.videoWidth || src.width, sh = src.naturalHeight || src.videoHeight || src.height;
+        if (!sw || !sh) return false;
+        const cv = document.createElement('canvas'); cv.width = N; cv.height = N;
+        const g = cv.getContext('2d'); if (!g) return false;
+        const side = Math.min(sw, sh);
+        g.drawImage(src, (sw - side) / 2, (sh - side) / 2, side, side, 0, 0, N, N);
+        px = g.getImageData(0, 0, N, N).data;
+        try { url = cv.toDataURL('image/png'); } catch (e) {}
+        /* the sharp copy: never enlarged past the picture's own size, never smaller than N */
+        try {
+          const H = Math.max(N, Math.min(DWP_GHOST_HI, Math.floor(side)));
+          const hc = document.createElement('canvas'); hc.width = H; hc.height = H;
+          const hg = hc.getContext('2d');
+          if (hg) { hg.imageSmoothingEnabled = true; hg.imageSmoothingQuality = 'high';
+            hg.drawImage(src, (sw - side) / 2, (sh - side) / 2, side, side, 0, 0, H, H); hi = hc;
+            try { urlHi = hc.toDataURL('image/png'); } catch (e) {} }
+        } catch (e) { hi = null; }
+      }
+    } catch (e) { return false; }
+    if (!px || px.length !== N * N * 4) return false;
+    DWP_GHOST.px = px; DWP_GHOST.name = String(name || 'picture').slice(0, 80);
+    DWP_GHOST.owner = opts && opts.owner;
+    DWP_ghostWipe(); DWP_GHOST.hi = hi; DWP_GHOST.work = null;
+    /* the sharp copy is kept if storage takes it; if it is refused (it can be a megabyte), the 192 one is, as before */
+    if ((urlHi || url) && !(opts && opts.persist === false)) {
+      let kept = false;
+      for (const u of [urlHi, url]) {
+        if (!u || kept) continue;
+        try { localStorage.setItem('dw-gonio-ghost', u); localStorage.setItem('dw-gonio-ghost-name', DWP_GHOST.name); kept = true; }
+        catch (e) { /* storage refused: try the smaller copy; failing both, the picture works until the page is reloaded */ }
+      }
+    }
+    return true;
+  },
+  clear(owner) {
+    /* Removing an update's temporary drawing must never erase a picture
+       loaded later, or remove an earlier visit's picture from storage. */
+    if (owner && owner !== DWP_GHOST.owner) return;
+    DWP_GHOST.owner = null;
+    DWP_GHOST.px = null; DWP_GHOST.name = ''; DWP_ghostWipe(); DWP_GHOST.hi = null; DWP_GHOST.work = null;
+    if (owner) return;
+    try { localStorage.removeItem('dw-gonio-ghost'); localStorage.removeItem('dw-gonio-ghost-name'); } catch (e) {}
+  },
+  /* on: a picture is loaded. points: goniometer points plotted in the last
+     frame. lit: how many of those landed on the picture and not on a hole
+     or outside it. painted: how many of the picture's pixels are revealed
+     at all right now (of size x size). frames: frames drawn since it was
+     set. Nothing here is a level or a threshold. */
+  state() { const G = DWP_GHOST; return { on: !!G.px, name: G.name, size: DWP_GHOST_N, sharp: G.hi ? G.hi.width : 0, brush: G.brush, holdSec: G.holdSec, gain: G.gain, centre: G.centre, reach: G.reach, open: G.open,
+    points: G.points, lit: G.lit, painted: G.painted, frames: G.frames }; },
+  get brush() { return DWP_GHOST.brush; },
+  set brush(v) { v = +v; if (v >= 0 && v <= 24) DWP_GHOST.brush = Math.round(v); },
+  get holdSec() { return DWP_GHOST.holdSec; },
+  set holdSec(v) { v = +v; if (v >= .05 && v <= 120) DWP_GHOST.holdSec = v; },
+  get gain() { return DWP_GHOST.gain; },
+  set gain(v) { v = +v; if (v > 0 && v <= 1) DWP_GHOST.gain = v; },
+  get centre() { return DWP_GHOST.centre; },
+  set centre(v) { v = +v; if (v >= 0 && v <= .9) DWP_GHOST.centre = v; },
+  get reach() { return DWP_GHOST.reach; },
+  set reach(v) { v = +v; if (v >= 1 && v <= 12) DWP_GHOST.reach = v; },
+  /* for the harness and the console: how revealed one picture pixel is
+     (0..1), and a clock to stand in for the real one. Not used by the app. */
+  _dev: { at(ix, iy) { const G = DWP_GHOST; return G.mask && ix >= 0 && iy >= 0 && ix < DWP_GHOST_N && iy < DWP_GHOST_N ? G.mask[iy * DWP_GHOST_N + ix] : 0; },
+          clock(fn) { DWP_GHOST.clock = typeof fn === 'function' ? fn : null; DWP_GHOST.last = 0; } }
+};
+/* a picture saved by an earlier visit; decoded off the load path */
+try {
+  const sv = localStorage.getItem('dw-gonio-ghost');
+  if (sv && /^data:image\//.test(sv) && typeof Image !== 'undefined') {
+    const im = new Image();
+    im.onload = () => { if (!DWP_GHOST.px || DWP_GHOST.owner) window.DWPANELS.ghost.set(im, localStorage.getItem('dw-gonio-ghost-name'), { persist: false }); };
+    im.src = sv;
+  }
+} catch (e) {}
+
+/* The ghost layer. Called FIRST in the goniometer's frame, straight after
+   the phosphor fill and before the ring, the cross and the trace, so the
+   meter is drawn on top of her and never the other way round (keeper,
+   having seen the first repaint: "the picture needs to be drawn behind the
+   goniometer, not overtop or framing it"). Two things keep her behind:
+     · she is clipped to the meter's circle, so nothing of the picture sits
+       outside the ring as a frame;
+     · she is laid with 'lighten', which keeps whichever is brighter per
+       channel. The trace's fading trails from earlier frames are still on
+       the canvas when she is drawn, and a plain draw would cover them;
+       this cannot darken anything already there.
+   It fades what was revealed, reveals what this frame's points pass over,
+   and lays the picture down through that. */
+function DWP_ghostLayer(c, L, R, n, step, cx, cy, r) {
+  const G = DWP_GHOST;
+  const N = DWP_GHOST_N, px = G.px, B = G.brush;
+  if (!G.mask) G.mask = new Float32Array(N * N);
+  const M = G.mask, now = DWP_ghostNow();
+  /* the WHOLE time since the last frame, however long: a tab that was in the background for half a minute must come
+     back to a faded ghost, not to the one it left (peer review, 2026-12-11: this was capped at one second) */
+  const dt = G.last ? Math.max(0, (now - G.last) / 1000) : 0; G.last = now;
+  const keep = Math.pow(.5, dt / G.holdSec);
+  for (let i = 0; i < M.length; i++) M[i] = M[i] < .004 ? 0 : M[i] * keep;
+  /* how open the trace is this frame: the share of points outside the
+     centre band, doubled, capped at 1 */
+  const CB = G.centre; let outer = 0, all = 0;
+  for (let i = 0; i < n; i += step) { all++; if (Math.abs((L[i] - R[i]) / 128 * .66) >= CB) outer++; }
+  const open = CB > 0 ? Math.min(1, all ? 2 * outer / all : 0) : 1;
+  let lit = 0, pts = 0;
+  for (let i = 0; i < n; i += step) {
+    const a = (L[i] - 128) / 128, b = (R[i] - 128) / 128;
+    const u = (a - b) * .66, v = -(a + b) * .66;
+    const ix = Math.floor((u * G.reach + 1) * .5 * N), iy = Math.floor((v + 1) * .5 * N);
+    pts++;
+    if (ix < 0 || ix >= N || iy < 0 || iy >= N) continue;
+    if (px[(iy * N + ix) * 4 + 3] > 8) lit++;
+    const s = open;
+    if (s <= 0) continue;
+    for (let y = Math.max(0, iy - B), y1 = Math.min(N - 1, iy + B); y <= y1; y++)
+      for (let x = Math.max(0, ix - B), x1 = Math.min(N - 1, ix + B); x <= x1; x++)
+        if ((x - ix) * (x - ix) + (y - iy) * (y - iy) <= B * B && M[y * N + x] < s) M[y * N + x] = s;
+  }
+  G.lit = lit; G.points = pts; G.frames++; G.open = open;
+  /* the picture's colours are copied once; only the alpha moves */
+  if (!G.cv && typeof document !== 'undefined') { G.cv = document.createElement('canvas'); G.cv.width = N; G.cv.height = N; }
+  const g = G.cv && G.cv.getContext && G.cv.getContext('2d');
+  if (g) {
+    if (!G.img) { G.img = g.createImageData(N, N); for (let i = 0; i < px.length; i += 4) { G.img.data[i] = px[i]; G.img.data[i + 1] = px[i + 1]; G.img.data[i + 2] = px[i + 2]; } }
+    const id = G.img.data; let painted = 0;
+    for (let i = 0, o = 3; i < M.length; i++, o += 4) { const m = M[i], al = px[o] > 8 ? px[o] * m : 0; id[o] = al; if (al >= 1) painted++; }
+    G.painted = painted;
+    g.putImageData(G.img, 0, 0);
+    /* the sharp picture through the reveal: the 192 layer, scaled up smoothly, replaces the work canvas ('copy');
+       the sharp picture is then kept only where that layer is ('source-in', which multiplies the two alphas, so a
+       hole in the picture stays a hole). Without a sharp copy, the 192 layer is laid as before. */
+    let layer = G.cv;
+    if (G.hi && typeof document !== 'undefined') {
+      const S = G.hi.width;
+      if (!G.work || G.work.width !== S) { G.work = document.createElement('canvas'); G.work.width = S; G.work.height = S; }
+      const wg = G.work.getContext && G.work.getContext('2d');
+      if (wg) {
+        wg.save(); wg.imageSmoothingEnabled = true; wg.imageSmoothingQuality = 'high';
+        wg.globalCompositeOperation = 'copy'; wg.drawImage(G.cv, 0, 0, S, S);
+        wg.globalCompositeOperation = 'source-in'; wg.drawImage(G.hi, 0, 0, S, S);
+        wg.restore(); wg.globalCompositeOperation = 'source-over';
+        layer = G.work;
+      }
+    }
+    c.save();
+    c.beginPath(); c.arc(cx, cy, r, 0, 7); c.clip();
+    c.shadowBlur = 0; c.globalAlpha = G.gain; c.globalCompositeOperation = 'lighten';
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.drawImage(layer, cx - r, cy - r, r * 2, r * 2);
+    c.restore();
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  }
+}
+
 /* L vs R rotated 45deg with phosphor persistence — mono draws vertical.
    The translucent fill IS the persistence; it is not a missing clear. */
 window.DWPANELS.register('gonio', 'goniometer', function (c, w, h, T, D) {
   c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(0, 0, w, h);
   const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 6;
+  if (DWP_GHOST.px && D.L && D.R) { const gn = Math.min(D.L.length, D.R.length); DWP_ghostLayer(c, D.L, D.R, gn, Math.max(1, Math.floor(gn / 900)), cx, cy, r); }
   c.strokeStyle = T.line; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.stroke();
   c.globalAlpha = .5; c.beginPath();
   c.moveTo(cx - r * .72, cy - r * .72); c.lineTo(cx + r * .72, cy + r * .72);
@@ -826,11 +1128,19 @@ window.DWPANELS.register('gonio', 'goniometer', function (c, w, h, T, D) {
   if (L && R) {
     const k = DWP_col(66) || T.ac; c.fillStyle = k; T.g(c, k, 6);
     const n = Math.min(L.length, R.length), step = Math.max(1, Math.floor(n / 900));
+    const G = DWP_GHOST;
+    c.fillStyle = k;
     for (let i = 0; i < n; i += step) {
       const a = (L[i] - 128) / 128, b = (R[i] - 128) / 128;
       c.fillRect(cx + (a - b) * r * .66, cy - (a + b) * r * .66, 1.4, 1.4);
     }
     c.shadowBlur = 0;
+    if (G.px) {
+      /* said on the panel, because with a picture in it this is no longer
+         only an instrument */
+      c.fillStyle = T.dim; c.font = '7.5px ' + T.fn; c.textAlign = 'left'; c.textBaseline = 'top';
+      c.fillText('picture painted by the trace', 4, 3);
+    }
   }
   if (stat) {
     const bw = w * .62, bx = (w - bw) / 2, by = h - 9, mid = bx + bw / 2;

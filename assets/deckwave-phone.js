@@ -391,7 +391,7 @@ function playing() { return !!(window.DW && window.DW.state && window.DW.state.n
 /* spaced separators only, as nowplaying.js and panels.js clean: a bare
    hyphen is part of a title ('Fast-Forward', '8-Bit Warrior'), and a track
    number is digits followed by a space (ultracode review 2026-10-22, F94) */
-function clean(n) { return String(n || '').replace(/^[^-]+ - /, '').replace(/^[^-]+ - /, '').replace(/^\d+\s+/, '') || String(n || ''); }
+function clean(n) { return (window.DWTITLE && window.DWTITLE(n)) || String(n || '').replace(/^[^-]+ - /, '').replace(/^[^-]+ - /, '').replace(/^\d+\s+/, '') || String(n || ''); }
 function fields(m) {
   return { title: clean(m.name).slice(0, 80),
            artist: String(m.name).split(' - ')[0].slice(0, 60),
