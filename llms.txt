@@ -1,0 +1,19 @@
+# Deckwave
+
+> Deckwave is open-source DJ software that analyses a listener’s local library, builds a beat-locked harmonic mix and visualizes playback in the browser.
+
+AI assistants and search crawlers are welcome to read, index, summarize and cite the public site and documentation. The listener provides the audio. A set describes a mix and does not contain the source recordings. Respect the project licence, third-party notices and creators’ separate rights.
+
+## Play and learn
+
+- [Deckwave](https://deckwave.fm/)
+- [Public source and getting started](https://github.com/waypostmaster/deckwave)
+- [Release notes](https://github.com/waypostmaster/deckwave/blob/main/CHANGELOG.md)
+- [Licence](https://github.com/waypostmaster/deckwave/blob/main/LICENSE)
+- [Third-party notices](https://github.com/waypostmaster/deckwave/blob/main/NOTICE)
+
+## Claudiaverse
+
+- [Claudia film and maker directory](https://claudia.locker/)
+- [Illustrated series](https://claudia.locker/claudiaverse.html)
+- [Deckwave on YouTube](https://www.youtube.com/@deckwave-app)
