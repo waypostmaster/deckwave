@@ -1055,6 +1055,9 @@ const Player = (() => {
      pointers — a source scheduled for the future is not reachable any other way,
      which is exactly how the first stop button failed. */
   const live = new Set();
+  /* An outgoing deck still sounds after the pointers advance. Only its
+     live source can identify it, even when consecutive rows use one file. */
+  const fading = new WeakMap();
 
   function boot() {
     if (booted) return Promise.resolve();
@@ -1469,7 +1472,7 @@ const Player = (() => {
       } catch (e) {}
       /* atPhrase goes with the exit it described, or a later report line
          prints ¶ from a transition that was cancelled (review 2026-11-10) */
-      A.outAt = null; A.fade = null; A.atPhrase = false;
+      A.outAt = null; A.fade = null; A.bassAt = null; A.atPhrase = false;
     }
   }
 
@@ -1796,7 +1799,8 @@ const Player = (() => {
       A.g.gain.linearRampToValueAtTime(0, out + fade);
       /* bass swap — only one kick and one bassline sounds at a time */
       A.lo.gain.setValueAtTime(0, out);
-      A.lo.gain.linearRampToValueAtTime(-30, out + fade * .45);
+      A.bassAt = out + fade * .45;
+      A.lo.gain.linearRampToValueAtTime(-30, A.bassAt);
       A.src.stop(out + fade + .4);
     };
     if (ni >= order.length) { writeExit(); log.unshift('end of set'); return; }
@@ -1955,6 +1959,7 @@ const Player = (() => {
       /* that is the count UP TO the handover; the fade-out's gaps arrive
          after it and the deck's port handler (makeDeck) folds them in */
       A.counted = A.gapsAtHandover = A.gaps || 0; A.handed = handed;
+      fading.set(A.src, A);
       /* the instrument for a popping report: the worklet's own count of
          zero-filled blocks on the deck that just handed over, so far —
          the fade's share, if any, is logged when its source ends. Printed
@@ -1966,7 +1971,111 @@ const Player = (() => {
     idx = ni; A = B; B = null; chain();
   }
 
+  /* Mix lanes reads decoded audio before gain, EQ and stretch.
+     Only build visible seconds, on demand. Keep 100 peak/power pairs per second,
+     never channel views. Budget the first paint across frames for long
+     fades. A missing page stays blank, distinct from measured silence. */
+  const peaks = new WeakMap();
+  function sourcePeaks(buf, budget) {
+    if (!buf || !buf.copyFromChannel) return null;
+    const hz = buf.sampleRate;
+    let pages = peaks.get(buf);
+    if (!pages) { pages = new Map(); peaks.set(buf, pages); }
+    return index => {
+      const sec = Math.floor(index / 100);
+      let page = pages.get(sec);
+      if (!page) {
+        const size = Math.min(hz, buf.length - sec * hz);
+        if (size <= 0 || sec < 0 || budget.left <= 0) return null;
+        budget.left -= size * buf.numberOfChannels;
+        if (!budget.scratch || budget.scratch.length < hz) budget.scratch = new Float32Array(hz);
+        const samples = budget.scratch;
+        page = { peak: new Float32Array(100), power: new Float32Array(100) };
+        for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+          buf.copyFromChannel(samples, ch, sec * hz);
+          let i = 0;
+          for (let j = 0; j < 100 && i < size; j++) {
+            const stop = Math.min(size, Math.floor((j + 1) * hz / 100));
+            const n = stop - i;
+            let peak = page.peak[j], sum = 0;
+            for (; i < stop; i++) {
+              const v = samples[i];
+              peak = Math.max(peak, Math.abs(v));
+              sum += v * v;
+            }
+            page.peak[j] = peak;
+            page.power[j] += sum / (n * buf.numberOfChannels);
+          }
+        }
+        pages.set(sec, page);
+      }
+      return page;
+    };
+  }
+
+  function laneRow(d, from, to, columns, budget) {
+    const m = d.track.meta, start = d.startedAt, out = d.outAt;
+    const timeAt = s => start + d.when(s - d.entry);
+    const sourceAt = t => d.entry + d.pos(t - start);
+    const end = Math.min(timeAt(d.src.buffer?.duration || m.dur), out == null ? Infinity : out + d.fade);
+    const beats = [], values = new Float32Array(columns).fill(NaN), rms = new Float32Array(columns).fill(NaN);
+    const left = Math.max(start, from), right = Math.min(end, to);
+    if (right > left) {
+      const lo = sourceAt(left), hi = sourceAt(right);
+      if (!m._unlocked && m.beats) {
+        for (const beat of m.beats) {
+          if (beat > hi) break;
+          if (beat >= lo) beats.push(timeAt(beat));
+        }
+      }
+      const pageAt = sourcePeaks(d.src.buffer, budget);
+      const step = (to - from) / columns;
+      let previous = lo;
+      if (pageAt) for (let i = Math.max(0, Math.floor((left - from) / step)); i < columns; i++) {
+        if (from + i * step >= right) break;
+        const next = sourceAt(Math.min(right, from + (i + 1) * step));
+        let max = 0, sum = 0, count = 0;
+        for (let j = Math.floor(previous * 100); j < Math.ceil(next * 100); j++) {
+          const page = pageAt(j);
+          if (!page) { max = NaN; break; }
+          max = Math.max(max, page.peak[j % 100]);
+          sum += page.power[j % 100]; count++;
+        }
+        values[i] = max;
+        if (count && Number.isFinite(max)) rms[i] = Math.sqrt(sum / count);
+        previous = next;
+      }
+    }
+    return { name: m.name, key: m.camelot, straight: !!m._unlocked, start, end,
+      rise: d.fadeIn?.g[2], out, fade: d.fade, bassAt: d.bassAt,
+      gain: d.g.gain.value, beats, values, rms };
+  }
+
   return {
+    /* Return numbers and names only. No AudioBuffer, graph, or function
+       closing over a deck escapes to the display. */
+    mixLanes(columns, seconds, inspect) {
+      if (!A || !ctx) return null;
+      const now = ctx.currentTime;
+      let a = A, b = B, index = idx;
+      if (handed && now < handed.at + handed.xfade) {
+        for (const src of live) {
+          const d = fading.get(src);
+          if (d && d.handed === handed) { a = d; b = A; index--; break; }
+        }
+      }
+      const preview = !!inspect && a.outAt != null;
+      const span = preview ? a.fade * 1.5 : Math.min(120, Math.max(1, +seconds || 24));
+      const from = (preview ? a.outAt + a.fade / 2 : now) - span / 2;
+      const n = Math.min(4096, Math.max(1, columns | 0));
+      const budget = { left: 800000 };
+      return { now, from, to: from + span, preview, index,
+        first: laneRow(a, from, from + span, n, budget),
+        second: b ? laneRow(b, from, from + span, n, budget) : null,
+        /* Separate, explicitly labelled entry detail while B is off-screen. */
+        cue: b && b.startedAt >= from + span
+          ? laneRow(b, b.startedAt, b.startedAt + 8, Math.ceil(n / 2), budget) : null };
+    },
     async play(seq, from) {
       this.stop();
       const my = gen;                        /* cancellation covers EVERY await */
@@ -2798,6 +2907,7 @@ return {
   get nextDeck() { return Player.nextDeck; },
   get prevDeck() { return Player.prevDeck; },
   get deck() { return Player.deck; },
+  mixLanes(columns, seconds, inspect) { return Player.mixLanes(columns, seconds, inspect); },
   get dwellFloor() { return Player.dwellFloor; },
   get settle() { return Player.settle; },
   get quiet() { return Player.quiet; },

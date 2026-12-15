@@ -106,6 +106,12 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 global.window = global;
 const Player = eval(playerSrc);
 const D = Player._dev;
+/* Keep the sweep countable on a player without this instrument. An absent
+   method must also fail the stop check, which requires an explicit null. */
+function readLanes(...args) {
+  try { return Player.mixLanes(...args); }
+  catch (e) { console.log('  mix lanes unavailable: ' + e.message); return undefined; }
+}
 
 /* a small set: grids every 0.5s so every track is 120 bpm, no stretch */
 const grid = n => Array.from({ length: n }, (_, i) => +(i * 0.5).toFixed(2));
@@ -217,6 +223,10 @@ const x = mk('x', 200);
   await tick(); await settle('gridT'); await tick();
   const tBefore = D.tempo;
   ok('a grid-unlocked track is chained straight', D.B && D.B.rate === 1, 'rate ' + (D.B && D.B.rate));
+  const straightPreview = readLanes(160, 24, true);
+  ok('mix lanes withhold beat ticks from a straight track with an untrusted grid',
+    straightPreview?.first?.beats?.length > 0 && straightPreview.second?.straight && !straightPreview.second.beats.length,
+    'the rejected grid appeared or the trusted control grid disappeared');
   D.setIdx(3); D.setDecks(D.B, null); D.chain();
   await tick(); await settle('after2'); await tick();
   ok('the target did not move for the grid track', D.tempo !== 140 && D.B && Math.abs(D.B.rate - tBefore / 104) < 1e-9,
@@ -466,6 +476,47 @@ const x = mk('x', 200);
      'timers ' + longTimers.size + ' B ' + (D.B && D.B.track.meta.name));
   const exitAt = D.B.src._started.at;
   const handedDeck = D.A;                          /* the deck that will hand over; released later, when its source ends */
+  /* Mix lanes. A right-only negative pulse, a different left-only pulse
+     and true silence distinguish the two buffers and a fabricated trace.
+     The read must not decode, reschedule or start anything. */
+  let reads = 0;
+  const laneSignal = (channel, t, v) => ({
+    duration: 240, sampleRate: 1000, length: 240000, numberOfChannels: 2,
+    copyFromChannel(dst, ch, offset) {
+      reads++; dst.fill(0);
+      const i = Math.round(t * 1000) - offset;
+      if (ch === channel && i >= 0 && i < dst.length) dst[i] = v;
+    }
+  });
+  const countStarts = started.length;
+  handedDeck.src.buffer = laneSignal(1, 1.255, -.75);
+  D.B.src.buffer = laneSignal(0, 2.125, .5);
+  const startLanes = readLanes(240, 24, false);
+  const signalAt = row => row?.values?.findIndex(v => v > 0);
+  const px = signalAt(startLanes?.first);
+  ok('live source has one right-only peak, energy inside it, measured silence and no pre-entry audio',
+    px > 0 && px === Math.floor((handedDeck.startedAt + 1.255 - startLanes.from) * 10) &&
+    startLanes.first.values[px] === .75 && startLanes.first.rms[px] > 0 && startLanes.first.rms[px] < .75 &&
+    startLanes.first.values[px + 1] === 0 && Number.isNaN(startLanes.first.values[0]),
+    'pulse column ' + px + ', peak ' + startLanes?.first?.values?.[px]);
+  const firstReads = reads;
+  const again = readLanes(240, 24, false);
+  ok('off-screen deck stays blank on the live ruler and appears only in its entry detail, cached on repaint',
+    startLanes?.second?.values?.every(Number.isNaN) && Math.max(...(startLanes.cue?.values || [])) === .5 &&
+    firstReads > 0 && reads === firstReads && signalAt(again?.first) === px,
+    'wrong buffer/time or re-read on a stationary frame');
+  const preview = readLanes(240, 24, true);
+  ok('inspection centres on the actual scheduled overlap, leaves playback untouched and aligns the second pulse',
+    preview?.preview && !preview.cue && preview.first?.out === exitAt &&
+    preview.first.bassAt === exitAt + handedDeck.fade * .45 &&
+    Math.abs((preview.from + preview.to) / 2 - exitAt - handedDeck.fade / 2) < 1e-7 &&
+    signalAt(preview.second) === Math.floor((exitAt + 2.125 - preview.from) * 240 / (preview.to - preview.from)) &&
+    started.length === countStarts && D.A === handedDeck && D.B.src._started.at === exitAt && longTimers.size === 1,
+    'inspection retimed playback or misplaced incoming audio');
+  now += .5;
+  ok('advancing the audio clock half a second moves the pulse five columns',
+     signalAt(readLanes(240, 24, false)?.first) === px - 5, 'trace stayed still or moved at the wrong speed');
+  now -= .5;
   D.ctx.state = 'suspended';                       /* pause(): the audio clock stops at 100 */
   fireLong();                                      /* …the wall clock reaches the timer anyway */
   ok('a timer that fires while the audio clock is short of the exit does NOT hand over',
@@ -487,9 +538,17 @@ const x = mk('x', 200);
      source's `ended`, its nodes are still connected, the port handler still
      holds the deck, or the worklet was never told to let go. */
   const oldDeck = handedDeck;
+  const crossing = readLanes(200, 8, false);
+  ok('both fading sources stay visible after the engine has already scheduled p3',
+    crossing?.first?.name === 'p1' && crossing.second?.name === 'p2' && crossing.index === 0 &&
+    crossing.first.values.some(v => v === 0) && crossing.second.values.some(v => v === .5),
+    'missing old buffer or showing the future pair during the fade');
   ok('the handed-over deck is not released BEFORE its source ends (the fade is still playing)',
      !oldDeck.released && !oldDeck.g._disconnected, 'released early — the outgoing fade would be cut');
   oldDeck.src.onended();
+  const released = readLanes(200, 8, false);
+  ok('ended drops the old source even if the expected overlap is longer',
+    released?.first?.name === 'p2' && released.second?.name === 'p3' && released.index === 1, 'outgoing recording lingered');
   ok('…and IS released when the source ends: every node disconnected, port handler dropped, worklet told to let go',
      oldDeck.released === true && [oldDeck.src, oldDeck.st, oldDeck.lo, oldDeck.mid, oldDeck.hi, oldDeck.g].every(n => n._disconnected)
      && oldDeck.st.port.onmessage === null && oldDeck.st.port.posted.some(m => m && m.type === 'release'),
@@ -499,6 +558,7 @@ const x = mk('x', 200);
   oldDeck.src.onended();
   ok('a second `ended` is a no-op', oldDeck.released === true && oldDeck.st.port.posted.filter(m => m && m.type === 'release').length === 1, 'release posted twice');
   Player.stop();
+  ok('stop clears the lanes', readLanes(200, 8, true) === null, 'stale waveform after stop');
 
   console.log('\n── who built this deck: the origin fact (ledger 82) ─────────');
   /* Four surfaces printed "first deck, nothing to match" from
@@ -531,6 +591,10 @@ const x = mk('x', 200);
      D.B.origin === 'chain' && Player.nextDeck.origin === 'chain' && Player.nextDeck.matched === true,
      'origin ' + JSON.stringify(D.B.origin) + ' matched ' + Player.nextDeck.matched);
   const exitO = D.B.src._started.at;
+  const onRamp = readLanes(100, 24, true)?.second;
+  ok('incoming grid uses the deck clock when the playback rate is changing',
+    onRamp?.beats?.length >= 10 && Math.abs(onRamp.beats[9] - exitO - D.B.when(4.5)) < 1e-6 &&
+    Math.abs(onRamp.beats[9] - exitO - 4.5) > .01, 'grid used recording seconds at the wrong playback rate');
   now = exitO + 0.2; fireLong(); await tick(); await settle('o3'); await tick();
   ok('after a handover the live deck reports `chain` and prevDeck carries the OUTGOING deck\'s origin',
      Player.deck.origin === 'chain' && Player.deck.matched === true &&

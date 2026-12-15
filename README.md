@@ -1,8 +1,14 @@
 # Deckwave
 
-**Version 0.9.0 · The Claudia Update · 2026-12-13**
+**Version 0.9.1 · Mix Lanes · 2026-12-15**
 
 Analyse your whole local music library in the browser, build a beat-locked harmonically-mixed DJ set from it, and save the mix as data rather than audio.
+
+## Mix Lanes
+
+Choose **Mix lanes** in the header while a local set plays. **Live** scrolls both recordings past the same playhead. The seconds button cycles through 24, 8 and 48 seconds. When the next track is still off the edge, **Entry** shows its first eight seconds separately. **Inspect fade** frames the scheduled transition without seeking. **Panels** brings your instruments back.
+
+The bright core shows RMS inside the source peaks, before gain and EQ. The white line follows scheduled gain, the percentage shows the current fader and the ticks mark beats on trusted grids. **Bass** marks the point when the outgoing low shelf reaches its cut. The lower strip shows the current track from entry to exit, with the visible window outlined.
 
 ## The Claudia Update
 

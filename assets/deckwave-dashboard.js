@@ -440,6 +440,34 @@ button.phl{display:none}
   .vol input[type=range]{width:120px}
   .vol u{min-width:0}
 }
+/* Swap the centre only. Leave the slots, folds and their histories intact. */
+.app.lanes .tri{display:none!important}
+.app.lanes .main{min-width:0}
+#mixLanes:not([hidden]){min-height:0;min-width:0;display:flex;flex-direction:column;overflow:auto;
+  padding:6px 10px 8px;background:var(--surf);gap:6px}
+#mixLanes .lane-tools{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#mixLanes .lane-status{font-size:10px;letter-spacing:.07em;color:var(--txt);margin-right:auto}
+#mixLanes .lane-chart{flex:1;min-height:200px;position:relative}
+#mixLanes canvas{position:absolute;inset:0}
+#mixLanes .lane-empty:not([hidden]){position:absolute;inset:0;display:grid;place-content:center;
+  gap:12px;justify-items:center;text-align:center;color:var(--txt);font-size:12px;overflow-wrap:anywhere;padding:10px}
+#mixLanes .lane-empty strong{color:var(--ac);font-size:14px}
+#lanesToggle,#mixLanes button{color:var(--txt);padding:6px 9px}
+#lanesToggle::before{content:'';display:inline-block;width:12px;height:2px;
+  background:var(--ac);box-shadow:0 4px var(--ac2);vertical-align:4px;margin-right:7px}
+#lanesToggle:hover,#mixLanes button:enabled:hover,#mixLanes button[aria-pressed=true],#lanesToggle[aria-pressed=true]{
+  color:var(--ac);border-color:var(--ac)}
+#mixLanes button[aria-pressed=true],#lanesToggle[aria-pressed=true]{background:var(--bg)}
+@media(max-width:720px),(max-height:660px){
+  .app.lanes .main>.strip{display:none!important}
+  .app.lanes .main,.app.lanes[data-cols] .main{grid-template-rows:minmax(0,1fr)!important}
+}
+@media(max-width:720px){
+  #lanesToggle,#mixLanes button{min-height:34px;font-size:10px;letter-spacing:.08em}
+  #mixLanes{padding-inline:6px}
+  #mixLanes .lane-status{flex-basis:100%;padding:3px}
+  #laneBack{margin-left:auto}
+}
 `;
 
 /* ── the status line does not keep a countdown it can no longer keep ─────
@@ -621,6 +649,7 @@ function mount(hostEl) {
      ${[['track','kPos'],['tempo','kBpm'],['key','kKey'],['stretch','kStr'],
         ['bass hits','kHit'],['register','kReg']]
         .map(([l,i]) => `<div class="kv"><u>${l}</u><b id="${i}">-</b></div>`).join('')}
+     <button id="lanesToggle" type="button" aria-controls="mixLanes" aria-pressed="false">Mix lanes</button>
      <div class="lk">
        <!-- Two links, not four, since 2026-10-09 (UI review, Part 5 decision 4).
             The channel and Bandcamp links went: promotional, and the review
@@ -644,6 +673,7 @@ function mount(hostEl) {
           ['goniometer · stereo field','cGonio'],['vu · 300ms ballistics','cVU']]
           .map(([l,i]) => `<div class="strip"><u>${l}</u><div class="cw"><canvas id="${i}" part="${i}"></canvas></div></div>`).join('')}
      </div>
+     <section id="mixLanes" aria-label="Mix lanes" hidden></section>
      <!-- data-gl: this label carries the word "energy" and was the ONE place
           it appeared on screen with no hover saying CONSTRUCTED (45% loudness,
           25% brightness, 30% tempo — weights chosen, not fitted). Every panel
@@ -1434,6 +1464,7 @@ function mount(hostEl) {
   dash.applyFolds();
 
   if (window.DWNOWPLAYING) window.DWNOWPLAYING.mount(dash);
+  dash.lanes = window.DWLANES.mount(dash);
 
   /* fixed strips the slots do not own */
   dash.drawFixed = (T, D) => {
@@ -1448,6 +1479,7 @@ function mount(hostEl) {
     at('cPunch', (c, w, h) => P.punch(c, w, h, T, D.flux || 0, performance.now(), D.hits));
     at('cArc',   (c, w, h) => P.arc(c, w, h, T));
     if (dash.claudia) dash.claudia.update(D);
+    if (dash.lanes.visible()) at('cLanes', (c, w, h) => dash.lanes.draw(c, w, h, T, D));
   };
 
   /* One loop, started once. Never wrap it to add a feature — add the feature
@@ -1784,6 +1816,7 @@ function buildTransport(dash) {
      screen, so the next tap went back to the panels (UI review §19) */
   const syncPhl = () => {
     const on = app.classList.contains('ph-list');
+    if (on && innerWidth <= 720) dash.lanes.close();
     phl.textContent = on ? '▦ panels' : '☰ set';
     phl.className = 'phl' + (on ? ' hot' : '');
   };
@@ -2457,7 +2490,7 @@ function buildTransport(dash) {
   /* ONE painter for the four writes compact makes; dash.prepare() leaves
      compact through it too (UI review §19 — it used to drop `mini` alone) */
   const setMini = on => {
-    if (on) dash.claudia?.close();
+    if (on) { dash.claudia?.close(); dash.lanes.close(); }
     app.classList.toggle('mini', on);
     dash.host.classList.toggle('mini-host', on);
     const nl = $('nowline'); if (nl) nl.style.display = on ? 'block' : 'none';

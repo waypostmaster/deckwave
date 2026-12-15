@@ -4,6 +4,12 @@ Versions are recorded here and in the package filename. Earlier packages from
 the 2026-08-17 session were overwritten in place and no longer exist — this
 file begins the lineage that will be preserved.
 
+## 0.9.1 · Mix Lanes · 2026-12-15
+
+- Watch the two local recordings move past a shared playhead at three zoom levels. The incoming track gets an eight-second preview before it enters the live view.
+- Inspect the scheduled fade, gain curves and outgoing bass cut without moving playback. Both waveforms stay visible through the handover.
+- Return to the existing instrument layout with **Panels**. Audio scheduling, detectors and stretch limits are unchanged.
+
 ## 0.9.0 · The Claudia Update · 2026-12-13
 
 - A welcome to the Claudiaverse, written with Astra Bell, in the set column of **DECKWAVE.FM**.

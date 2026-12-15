@@ -279,6 +279,7 @@ function mount(dash, scan, keepDupes) {
   }
   function open() {
     dash.setMini(false);
+    if (innerWidth <= 720) dash.lanes?.close();
     app.classList.add('c-open'); room.hidden = false;
     toggle.setAttribute('aria-expanded', 'true');
     toggle.querySelector('span').textContent = 'Close';

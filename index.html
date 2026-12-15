@@ -61,6 +61,7 @@
 <script src="assets/deckwave-popout.js"></script>
 <script src="assets/deckwave-events.js"></script>
 <script src="assets/deckwave-render.js"></script>
+<script src="assets/deckwave-lanes.js"></script>
 <script src="assets/deckwave-dashboard.js"></script>
 <!-- patches load last: each replaces or adds one thing.
      patch-01-spectrogram.js is GONE from this list: it re-registered the
@@ -95,7 +96,7 @@
      and is deliberately not here either. */
   const need = ['DW','DWPHRASE','DWFLAC','DWSCORE','DWLISTEN','DWPANELS','DWMSG','DWCACHE',
                 'DWLIBRE','DWPHONE','DWNAV','DWNOWPLAYING','DWSPRITES','DWLOOP','DWPOPOUT',
-                'DWEVENTS','DWRENDER','DWDASH','DWVIDEO','DWTAGS','DWCLAUDIA'];
+                'DWEVENTS','DWRENDER','DWLANES','DWDASH','DWVIDEO','DWTAGS','DWCLAUDIA'];
   const missing = need.filter(k => typeof window[k] === 'undefined');
   if (missing.length) {
     boot.innerHTML = '<b>DECKWAVE</b>failed to load: ' + missing.join(', ') +

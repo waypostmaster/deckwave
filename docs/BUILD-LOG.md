@@ -4943,3 +4943,15 @@ inside `blendNow()` and `blendBack()`.
 - Release 0.9.0 includes the optional video panel, title cleanup, meter ghost,
   local link matching and artist credit. No detector or calibration changes.
   Live YouTube re-sync and physical handset playback remain unverified here.
+
+**Ledger 177 · Mix Lanes (2026-12-15).**
+
+- **[MEASURED]** The player changes deck pointers before the outgoing
+  recording finishes its fade. The mix view follows the still-live
+  source across that handover. Nine player checks cover the two channels,
+  silence, entry preview, the moving clock, trusted beats, rate changes,
+  inspection, handover and release.
+- **[MEASURED]** In the local prototype, the peak envelope alone obscured
+  changes in a heavily limited section. Showing RMS inside it made the
+  dynamics visible. A 390 × 844 browser check found all five controls
+  reachable and the waveform stable when paused. No audio is bundled.
