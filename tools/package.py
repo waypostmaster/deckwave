@@ -46,6 +46,10 @@ EXTRA_FILES = ['index.html', 'VERSION', 'CHANGELOG.md', 'README.md', 'SKILL.md',
                # referenced_by_index() — a package without it has a demo button
                # that 404s. A SCORE, not audio: the tree still ships no audio.
                'assets/demo-set.json',
+               # Loaded by new Worker() during a pick-and-play scan.
+               'assets/deckwave-analysis.worker.js',
+               # Display-only analysis for the two embedded films. No recordings.
+               'assets/meters-s8Fh_LgNX3A.json', 'assets/meters-XWq-simOvvs.json',
                # loaded at runtime by audioWorklet.addModule(), so also
                # invisible to the index scan — a package without it silently
                # falls back to the plain worklet, which is the gapping pipe

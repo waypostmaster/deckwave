@@ -475,6 +475,15 @@ const x = mk('x', 200);
   ok('chain() armed exactly one long timer for the handover', longTimers.size === 1 && D.B && D.B.track.meta.name === 'p2',
      'timers ' + longTimers.size + ' B ' + (D.B && D.B.track.meta.name));
   const exitAt = D.B.src._started.at;
+  const scheduled = D.B, extended = [...setP, mk('p5', 240)];
+  const extending = Player.reorder(extended, {append:true});
+  await tick();
+  const decodedAgain = pending.has('p2');
+  if (decodedAgain) await settle('p2');
+  await extending;
+  ok('a scan appends music without decoding or rescheduling the incoming deck',
+     Player.playOrder === extended && D.B === scheduled && !decodedAgain &&
+     D.B.src._started.at === exitAt && longTimers.size === 1, 'the committed transition changed');
   const handedDeck = D.A;                          /* the deck that will hand over; released later, when its source ends */
   /* Mix lanes. A right-only negative pulse, a different left-only pulse
      and true silence distinguish the two buffers and a fabricated trace.

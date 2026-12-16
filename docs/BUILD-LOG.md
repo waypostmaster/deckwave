@@ -4955,3 +4955,95 @@ inside `blendNow()` and `blendBack()`.
   changes in a heavily limited section. Showing RMS inside it made the
   dynamics visible. A 390 × 844 browser check found all five controls
   reachable and the waveform stable when paused. No audio is bundled.
+
+**Ledger 178 · Quick play and the BY NAME screening (2026-12-15, local).**
+
+- **[MEASURED]** The 0.9.1 header had no screening button. Watch BY NAME
+  now requests an unmuted YouTube embed on a click. A local browser
+  preview showed Mute, Pause and an advancing clock. After seeking near
+  the end and letting the film finish, the stopped player offered the
+  series and S2E2. Choosing it started That One Instead. Escape removed
+  the embed. Declining the prompt left the local set on the same track.
+  Also checked a 390 × 844 viewport. Physical phone playback is untested.
+- **[MEASURED]** With a simulated folder picker returning four real MP3s
+  in memory, the original scan finished in 15.37 to 19.75 seconds before
+  the separate build and play action. With the background analyser,
+  the local player clock advanced in 5.73 and 5.93 seconds after selection
+  on a cold cache, then in 0.81 seconds on a warm cache. Master muted,
+  no filesystem enumeration in these timings. The longest observed pause
+  between animation frames was 83 ms in a quick scan and 4,946 ms in
+  a full scan. Stop during analysis prevented a later restart.
+- **[MEASURED]** The same-order page and worker runs agreed on BPM and
+  all beat positions for all four files. One confidence value differed.
+  The worker uses the same detector, with its original settings. Quick
+  play expands the queue in batches, leaving a scheduled successor alone.
+  New checks failed first for lost deck identity, a bad opener, duplicate
+  replacement and job cleanup. The preview based on 8bcba24 passed all
+  1,465 checks across the 17 release suites.
+- **[MEASURED]** Locker lookup starts off. It makes a single anonymous
+  index request on a tagged cache miss and requires the version, ID,
+  bytes, SHA-256 and a well-formed grid. The public index returned HTTP
+  404 while the series page returned 200. A four-record local fixture
+  started the clock in 0.85 to 1.03 seconds. An exact file still had
+  313 beats on two new runs versus 315 in the export. It was excluded
+  from the candidate. The test index and audio stay outside the build.
+  Six 44.1 kHz trials with untrimmed AAC and MP3 encodes measured offsets
+  of 1,024 and 1,105 samples. The 100 ms control was recovered in all six.
+  Different encodes use local analysis. No tolerance was inferred.
+- **[INFERRED]** Whether a matched Locker grid sounds as good at a
+  transition still needs a listening comparison. A fingerprint checks
+  the file, and cannot certify the beat detector's reading.
+
+**Ledger 179 · YouTube in the instrument grid (2026-12-16, local).**
+
+- **[MEASURED]** The earlier link field only looked up local filenames.
+  Tests failed for remote playback, recording data, the video clock,
+  advanced control visibility and the tab picker options before the fixes.
+  Play video now accepts a single YouTube URL or ID. Local playlists and
+  Locker stay in a closed disclosure. Ordinary scans keep picker order.
+- **[MEASURED]** Two house recordings measured at 44.1 kHz supplied 5,085
+  and 1,170 frames at 25 Hz. Each frame has a 2,048-point Blackman spectrum
+  scaled from −80 to 0 dB, stereo VU and held peaks, and the interval peak.
+  The first 240 bins preserve the full range used for pitch classes. The
+  remaining 784 bins use maxima in groups of 16. The files contain display
+  values only. BY NAME changed spectrum in 5,065 adjacent pairs and That
+  One Instead in 1,114. These data never enter the mix or beat detector.
+- **[MEASURED]** Browser playback with an empty library showed moving
+  instruments. Pause held at 0:16 and a ten-second seek put both clocks
+  at 0:26. The first maximum-size phone layout overflowed. After the fix,
+  a 390 × 844 viewport kept a 372 × 59 spectrum below the enlarged player.
+  Rotation to 844 × 390 continued playback. At 1280 × 720 the widest
+  picture left a 94 × 583 analyzer. Close restored the pasted ID.
+- **[MEASURED]** A separate pasted YouTube link played and offered Analyze
+  tab audio with idle meters. Capture, refusal and late stream cleanup
+  were tested with doubles. A real sharing permission grant, physical
+  phones and sample-level alignment with the stream remain unverified.
+  The isolated public preview passed 1,477 checks across 17 suites.
+
+**Ledger 180 · Widescreen video in the deck (2026-12-16, local preview).**
+
+- **[MEASURED]** A tall cell left large black bands around BY NAME. Four
+  layout checks failed on the old grid. A separate check caught the drag
+  direction when the divider moved below the film. The default now sizes
+  the embed to 16:9, subject to the 200 px player minimum. The existing
+  iframe stays mounted while the instruments move around it.
+- **[MEASURED]** At 1076 × 978 the embedded player measured 1058 × 595.
+  The spectrum, VU and pitch cells underneath measured 519, 251 and 251 px
+  wide by 175 px tall. Captions remained visible. Moving to the smallest
+  size and back kept playback running. The landscape phone viewport put
+  the analyzer to the right. At 320 × 568 the minimum height left small
+  bands in the 302 × 200 player. No physical phone test.
+- **[MEASURED]** The public preview passed 1,483 checks across 17 suites.
+
+**Ledger 181 · Widescreen & Quick Play · 0.9.2 (2026-12-16).**
+
+- **[MEASURED]** Three new checks failed before the shared Play screen
+  was wired up. In the release preview, a link for That One Instead
+  including playlist and autoplay parameters showed Ready to play and
+  zero iframes. At 390 × 844, pressing Play loaded the requested video
+  without the playlist. The synced time reached 0:09. A repeated video
+  parameter showed a validation message and disabled Play. The normal
+  home page still offered BY NAME, quick folder playback and Scan only.
+- **[MEASURED]** All 1,487 checks in the 17 public suites passed. The
+  player accepts a single YouTube video ID. Sharing another browser
+  tab's sound still requires a separate action and browser support.

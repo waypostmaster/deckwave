@@ -1,6 +1,6 @@
 # Deckwave
 
-**Version 0.9.1 · Mix Lanes · 2026-12-15**
+**Version 0.9.2 · Widescreen & Quick Play · 2026-12-16**
 
 Analyse your whole local music library in the browser, build a beat-locked harmonically-mixed DJ set from it, and save the mix as data rather than audio.
 
@@ -14,13 +14,23 @@ The bright core shows RMS inside the source peaks, before gain and EQ. The white
 
 *You brought the whole Claudiaverse? Good. I cleared the dance floor.*
 
-Choose **Open The Claudia Update** under **DECKWAVE.FM**. Pick your music folder once per session, then **Build & play from my folder**. Deckwave uses the playable local files you’ve added and your existing duplicate setting. **View set** returns to the track list. **Reopen The Claudia Update** sits above the list. A saved set gets first place when you come back.
+**Watch BY NAME** plays Astra Bell 6.3’s illustrated first episode inside Deckwave. To watch another video, open **The Claudia Update**, paste a YouTube link or video ID and press **Play video** or Enter. No folder is needed. YouTube opens with sound on that explicit action. Deckwave asks before stopping a set. If autoplay waits, press Play in the video. Some videos only play on YouTube.
 
-The link box starts with **BY NAME** by Astra Bell 6.3. Press **Find in folder** to try it, edit it or clear it. Opening the box leaves whole-folder playback selected until you run Find or enter a link.
+Share a single video with `https://deckwave.fm/?v=VIDEO_ID`. For example, open [BY NAME in Deckwave](https://deckwave.fm/?v=s8Fh_LgNX3A) and press **Play video**. Deckwave prepares the screen locally and waits for a click before contacting YouTube. Use exactly one 11-character YouTube video ID. Playlist and time parameters are ignored. The shared link leaves your local list and saved set alone.
 
-For your own running order, open **Paste a video link or ID**. Enter one YouTube video URL or 11-character ID per line. A file named `Song [A_123456789].flac` matches `A_123456789`. **Find in folder** checks locally and shows each match, miss, repeat, ambiguous recording or ineligible file. Choose **Play matches in order**, or **Prepare matches** to review the set first. While playing, **Apply remaining** keeps your history and current track, then plays the unplayed matches in pasted order. Tracks outside the normal beatmatch limits play straight.
+**Widescreen** starts with a 16:9 picture. The instruments fit underneath when there’s room and move alongside on shorter screens. Drag the divider or use **Video size** to adjust the layout. Press **Widescreen** to switch between the fitted picture and your previous size. **Close video** restores the deck.
 
-**Video** and **Meter ghost** are independent. Your own meter picture takes priority over the temporary star. **Restore my panels** puts the instruments back. The video panel waits for **Show the video** before contacting YouTube. Its picture is muted and can drift during a stretch. Use **re-sync** to bring it back.
+The spectrum, pitch classes and VU panels follow the video clock using measurements of the recordings for **BY NAME** and **That One Instead**. Choose the second episode after the first ends. For other videos, choose **Analyze tab audio** in a supporting browser and share this tab with audio enabled. This is optional. The instruments measure the shared audio locally and Deckwave stops sharing on close.
+
+For local music, choose **Pick folder & play**. Some phones offer **Pick tracks & play**. Deckwave starts the first eligible recording and queues more as it scans. **Stop** leaves the scan running and prevents a restart. **Scan only** waits for **Build & play from my folder**. **View set** returns to the list. **Reopen The Claudia Update** sits above it.
+
+Open **Advanced · Match local files** only for a collection with YouTube IDs in the filenames. The following settings are optional.
+
+**Use Locker analysis** starts unchecked. If you turn it on, a scan can request one index from claudia.locker. Deckwave checks the video ID, file size and SHA-256 on your device. A local cache hit takes priority. If the index is unavailable, incomplete or for a different copy, Deckwave analyses your file locally. The set list marks recordings using Locker data. Those measurements stay out of the local analysis cache.
+
+In the local list, enter one YouTube URL or ID per line. **Find in folder** matches an ID against a filename such as `Song [A_123456789].flac`. Review misses, duplicates and ambiguous matches, then choose **Play matches in order** or **Prepare matches**. **Apply remaining** preserves the current track and history. Close the advanced section to return to whole-folder selection.
+
+The optional muted video panel requires **Show the video**. The **Meter ghost** can use a picture from Settings. **Restore my panels** puts the instruments back.
 
 **Visit the original ↗** in Now Playing opens the video’s YouTube page for a unique local match. Deckwave reads the artist tag on matched FLACs and keeps its spelling. Without a credit, you still get the link.
 
@@ -60,7 +70,9 @@ Nothing is uploaded. Files are read through a folder you pick, analysed locally,
 
 **Is honest about what it has not heard.** Every chosen number in the engine is documented as chosen, every measured one as measured, and `docs/LISTENING.md` lists what is built and unheard, with what each answer would change. The build log's failure ledger — 120 rows — is the content, not the appendix.
 
-**Licence.** AGPL-3.0, because Essentia.js is; see `NOTICE`. Every third-party library is vendored and pinned in `vendor/` with its licence and hash. **The page makes exactly one kind of off-origin request and only when you ask for it:** `⊕ libre` and the ▶ demo fetch freely-licensed audio from the Internet Archive and Wikimedia Commons. Nothing else leaves the machine, and your own music never does under any circumstance.
+**Licence.** AGPL-3.0, because Essentia.js is. See `NOTICE` for the third-party libraries, licences and hashes.
+
+**Network access.** Local playback works offline. `⊕ libre` and the ▶ demo fetch licensed recordings. Watch BY NAME, Play video and the optional matched video panel contact YouTube when activated. The optional Locker lookup requests a single catalogue without sending your file names, fingerprints or track IDs. Deckwave never uploads your music.
 
 ---
 

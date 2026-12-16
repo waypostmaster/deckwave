@@ -19,7 +19,7 @@ const tune = (name, bpm = 120) => ({ ...track(name, bpm), id: name, _locked: tru
 async function checksForClaudia() {
   /* Real modules, synthetic folder. A remote twin must neither displace a
      local recording nor make a link or a playable folder by itself. */
-  const sb = { window: {}, URL, TextDecoder };
+  const sb = { window: {}, URL, URLSearchParams, TextDecoder, atob };
   for (const file of ['deckwave','deckwave-nav','deckwave-nav-commit','deckwave-video','deckwave-tags','deckwave-claudia']) {
     const path = 'assets/' + file + '.js';
     if (fs.existsSync(path)) vm.runInNewContext(fs.readFileSync(path, 'utf8'), sb, {filename:path});
@@ -40,6 +40,179 @@ async function checksForClaudia() {
   const local = dw.prepare({localOnly:true, dedupe:false});
   ok('Build & play is local even with remote tracks in the corpus',local.length===4 && !local.some(t=>t.url),local.map(t=>t.name));
   ok('the Claudia module loads without a document or network',!!c,{loaded:!!c});
+  if (c) {
+    const pick = [{ name:'A.mp3' },{ name:'By Name [s8Fh_LgNX3A].mp3' },{ name:'B.mp3' }];
+    const sorted = c.quickOrder?.(pick);
+    ok('quick play opens with BY NAME and keeps the picker order intact',
+      sorted?.[0] === pick[1] && sorted[1] === pick[0] && sorted[2] === pick[2] && pick[0].name === 'A.mp3', sorted);
+    const running = { revision:0, planningTempo:120, state:{idx:0}, corpus:[], localPool(){return this.corpus.map(t=>({...t}));},
+      prepare(){return this.localPool()}, dedupe(seq){return seq},
+      async play(set){this.revision++; this.playOrder=set; this.nowMeta=set[0];},
+      async reorder(set){this.revision++; this.playOrder=set;} };
+    const stage = { log(){}, announce(){}, renderList(){} };
+    let shown=0;
+    const progress = c.quickSession?.(running, stage, () => shown++, {dedupe:true});
+    const one = tune('one'), two = tune('two'), three = tune('three');
+    running.corpus.push(one);
+    await progress?.([one]);
+    const opening = running.nowMeta;
+    ok('a playable first recording starts before the rest of the folder arrives',
+      opening?.id === one.id && shown === 1 && running.playOrder.length === 1,{shown});
+    running.corpus.push(two);
+    await progress?.([one,two]);
+    ok('adding the next track preserves the running deck and its position',
+      running.playOrder?.length === 2 && running.playOrder[0] === opening && running.playOrder[1].id === two.id,{shown});
+    running.revision++; running.nowMeta = null;
+    running.corpus.push(three);
+    await progress?.([one,two,three]);
+    ok('a stop while scanning prevents a late restart or queue overwrite',
+      shown === 1 && !running.nowMeta && running.playOrder?.length === 2,{shown});
+    one.conf = 1;
+    const copy = {...one, id:'other', conf:one.conf + 1};
+    ok('batch dedupe retains the committed deck even when a better twin arrives',
+      dw.dedupe([one,copy],{pinned:new Set([one.id])})[0] === one &&
+      dw.dedupe([one,copy])[0] === copy && dw.dedupe([one,copy],{dedupe:false}).length === 2,{});
+    const trouble = {...running, play:async function(set) {
+      this.revision++;
+      if (set[0].id === one.id) throw new Error('broken opener');
+      this.playOrder = set; this.nowMeta = set[0];
+    }};
+    const reported = [];
+    const retry = c.quickSession?.(trouble, {...stage, reportIssue:e=>reported.push(e.message)}, () => {}, {dedupe:true});
+    try { await retry?.([one]); await retry?.([one,two]); } catch (_) {}
+    ok('a broken opener is reported once and does not abort the scan',
+      reported.join() === 'broken opener' && trouble.nowMeta?.id === two.id && trouble.playOrder?.length === 1,{reported});
+    const off = c.lockerIndex?.(false);
+    ok('Locker is opt-in and an off scan has no lookup',off === null,{});
+    const valid = {format:'deckwave-published-analysis',version:1,records:[{id:'s8Fh_LgNX3A',v:2,source_bytes:3,
+      sha256:'a'.repeat(64),beats:[0,.5,1],key:'A',scale:'minor',conf:2,kstr:.7,rms:.1,zcr:.03,dur:180,bpm:120}]};
+    const lookup = c.lockerRecord;
+    const goodFile = {name:pick[1].name,size:3,lastModified:123};
+    const hit = lookup?.(valid.records[0],goodFile,'a'.repeat(64));
+    ok('Locker exact match uses local file identity and the published grid',
+      hit?.id===dw.LIB.id(goodFile) && hit?.beats[1]===.5 && hit.locker && !hit.sha256, hit);
+    ok('a shifted encode, missing fingerprint or broken grid falls back to local analysis',
+      lookup && !lookup(valid.records[0],goodFile,'b'.repeat(64)) &&
+      !lookup({...valid.records[0],sha256:undefined},goodFile,undefined) &&
+      !lookup({...valid.records[0],beats:[.5,.3]},goodFile,'a'.repeat(64)),{});
+    const requests = [];
+    sb.AbortSignal = AbortSignal;
+    sb.crypto = {subtle:{digest:async()=>new Uint8Array(32).fill(170)}};
+    sb.fetch = async (url,options) => {
+      requests.push({url,options});
+      return {ok:true, json:async()=>valid};
+    };
+    const fromIndex = c.lockerIndex?.(true);
+    const tagged = {...goodFile,arrayBuffer:async()=>new ArrayBuffer(3)};
+    await fromIndex?.({...tagged,name:'Private song.mp3'});
+    const noRequest = requests.length === 0;
+    const a = await fromIndex?.(tagged), b = await fromIndex?.(tagged);
+    ok('one fixed anonymous request covers all matching files and sends no file names or IDs',
+      noRequest && a?.locker && b?.locker && requests.length === 1 &&
+      requests[0].url === 'https://claudia.locker/data/deckwave-analysis.json' &&
+      requests[0].options.credentials === 'omit' && requests[0].options.referrerPolicy === 'no-referrer' &&
+      !requests[0].options.body,{requests:requests.length});
+    sb.fetch = async () => ({ok:false,status:404});
+    const missingIndex = c.lockerIndex?.(true);
+    ok('an unavailable Locker falls back to the local path',
+      missingIndex && !(await missingIndex(tagged)) && /local analysis/.test(missingIndex.status),{});
+    const u = c.watchUrl?.(0, 'https://deckwave.fm');
+    ok('screening requests BY NAME with sound and controls without arming the muted panel',
+      u?.startsWith('https://www.youtube-nocookie.com/embed/s8Fh_LgNX3A?') &&
+      ['autoplay=1','controls=1','playsinline=1','mute=0','enablejsapi=1'].every(s => u.includes(s)) && !v.armed, u);
+    ok('the next episode uses a separate explicit selection and rejects unknown episode numbers',
+      !!c.watchUrl?.(1, 'null')?.includes('/XWq-simOvvs?') && c.watchUrl?.(2) === null, {});
+    const pasted = c.parse('https://youtu.be/A_123456789?si=private');
+    ok('a shared address selects exactly one video and leaves other parameters behind',
+      c.sharedVideo?.('?v=XWq-simOvvs&list=PL123&autoplay=1')==='XWq-simOvvs' &&
+      c.sharedVideo('?v=s8Fh_LgNX3A')==='s8Fh_LgNX3A' && c.sharedVideo('?v=A_123456789')==='A_123456789',{});
+    ok('normal navigation and invalid video links are distinct',
+      c.sharedVideo?.('?list=PL123')===null && ['?v=', '?v=abc','?v=s8Fh_LgNX3A&v=XWq-simOvvs',
+        '?v=https%3A%2F%2Fyoutu.be%2Fs8Fh_LgNX3A','?v=abc%2Fdefghij','?v=+s8Fh_LgNX3A'].every(q=>c.sharedVideo(q)===''),{});
+    const launched = [], prompt = c.cueVideo?.('XWq-simOvvs', video=>launched.push(video));
+    ok('a shared video creates no player until Play and loads the intended ID once',
+      typeof prompt==='function' && !launched.length && (prompt(),prompt(),launched.join()==='XWq-simOvvs') &&
+      !c.cueVideo('invalid',video=>launched.push(video)) && launched.length===1,{launched});
+    const incoming = q => c.linkedVideo('https://deckwave.fm/' + q);
+    ok('Locker links select exactly one public video and never arm the local panel',
+      incoming('?v=A_123456789&list=test') === 'A_123456789' &&
+      incoming('?v=-x74xqvTN2M') === '-x74xqvTN2M' &&
+      ['', '?v=', '?v=a', '?list=PL123', '#v=A_123456789', '?v=A_123456789&v=A_123456789',
+       '?v=https%3A%2F%2Fyoutu.be%2FA_123456789', '?v=A_12345%2F789', '?v=A_123456789%0A']
+        .every(q => incoming(q) === null) && !v.armed, {});
+    const embed = c.watchUrl?.(pasted, 'https://deckwave.fm');
+    ok('a pasted video plays directly on the fixed host without tracking parameters or a local match',
+      embed?.startsWith(v.HOST+'/embed/A_123456789?') && !embed.includes('private') && !v.armed &&
+      !c.watchUrl?.('A_123456789?autoplay=0') && !c.watchUrl?.('https://evil.test'),embed);
+    ok('remote videos never borrow a house meter file', !c.meterFile?.(pasted) && !!c.meterFile?.('s8Fh_LgNX3A'),{});
+    for (const id of ['s8Fh_LgNX3A','XWq-simOvvs']) {
+      const file = c.meterFile?.(id);
+      const data = file && fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8'));
+      const bank = data && c.meterBank?.(id,data);
+      const a = bank && bank.frame(5), b = bank && bank.frame(21);
+      ok('measured spectrum and stereo follow time · '+id,
+        !!bank && a.freq.length===1024 && a.freq.some((v,i)=>v!==b.freq[i]) &&
+        a.freq.subarray(94,108).some(v=>v!==a.freq[94]) &&
+        a.vu.L>0 && a.vu.L!==b.vu.L && !bank.frame(-1) && !bank.frame(500) &&
+        !c.meterBank(pasted,data) && !c.meterBank(id,{...data,bytes:data.bytes.slice(4)}),{id});
+    }
+    const clock = {state:'playing',time:8,at:1000,rate:1.5};
+    ok('screening clock follows speed, holds on pause or buffer and expires on lost telemetry',
+      c.position?.(clock,2000)===9.5 && c.position({...clock,state:'paused'},3000)===8 &&
+      c.position({...clock,state:'buffering'},4000)===8 && c.position(clock,5000)===null,{});
+    const phone = c.videoLayout?.(390,696,true,100,true);
+    const desktop = c.videoLayout?.(1280,630,false,100,true);
+    ok('a full size picture makes room for at least one instrument on both axes',
+      phone && phone.size+22+86<=696 && !phone.overview &&
+      desktop && desktop.size+16+108<=1280 && !desktop.overview,{phone,desktop});
+    const normal = c.videoLayout?.(390,696,true,0,true);
+    ok('a phone starts near 16:9 with room for stereo and the recording strip',
+      normal && normal.size>=260 && normal.size<=298 && normal.overview,normal);
+    const mid = c.videoLayout?.(390,696,true,50,true);
+    ok('the slider uses its full travel on phones',mid && Math.abs(mid.size-(phone.size+normal.size)/2)<=1,mid);
+    const tall = c.videoLayout(1076,978,false,100,true);
+    const split = c.videoLayout(1076,978,false,48,true);
+    const short = c.videoLayout(844,322,false,100,true);
+    ok('widescreen uses the full width above the meters on a near-square deck',
+      tall.stacked && tall.size===1076 && tall.height===Math.round((1076-18)*9/16) &&
+      tall.height+62+100<=978,tall);
+    ok('a smaller picture hands its spare height to the analyzer in the same grid',
+      !split.stacked && split.below && split.height===Math.round((split.size-18)*9/16) && split.height<400,split);
+    ok('short landscape screens keep a 16:9 picture and a visible meter beside it',
+      !short.stacked && short.height+62<=322 && short.size+128<=844 &&
+      Math.abs(short.height-(short.size-18)*9/16)<1,short);
+    ok('a phone starts with the whole 16:9 picture even on a wider portrait screen',
+      c.videoLayout(520,730,true,0,true).height===Math.round((520-18)*9/16),{});
+    const drag = {start:100,axis:'y',x:60,y:500,travel:200};
+    ok('dragging a horizontal divider uses its vertical travel through reflow',
+      c.videoDrag?.(drag,300,500)===100 && c.videoDrag(drag,300,400)===50 &&
+      c.videoDrag({...drag,axis:'x'},10,500)===75 && c.videoDrag(drag,60,850)===100,{});
+    ok('a widescreen dock keeps a meter row when the last 110 pixels are available',
+      c.videoLayout(1076,767,false,100,true).stacked && !c.videoLayout(1076,766,false,100,true).stacked,{});
+    const gate = c.watchGate;
+    let stops = 0, asks = 0;
+    const mock = { nowMeta:{}, stop(){ stops++; } };
+    const decline = gate?.(mock, () => { asks++; return false; });
+    ok('declining the screening keeps a playing or paused set',decline === false && asks === 1 && !stops,{decline,asks,stops});
+    const accept = gate?.(mock, () => { asks++; return true; });
+    mock.nowMeta = null;
+    const idle = gate?.(mock, () => { asks++; return false; });
+    ok('one accepted stop, no prompt or stop when idle',accept && idle && asks === 2 && stops === 1,{accept,idle,asks,stops});
+    const win = {};
+    const ended = {origin:'https://www.youtube-nocookie.com',source:win,data:JSON.stringify({event:'onStateChange',info:0})};
+    ok('only the current screening frame can report an end',
+      c.watchEvent?.(ended,win) === 'ended' && !c.watchEvent({...ended,source:{}},win) &&
+      !c.watchEvent({...ended,origin:'https://example.org'},win) &&
+      c.watchEvent({...ended,data:{event:'onStateChange',info:2}},win) === 'paused',{});
+    const view = fs.readFileSync('assets/deckwave-claudia.js','utf8');
+    const advanced = view.slice(view.indexOf('<details id="cLinks"'),view.indexOf('</details>',view.indexOf('<details id="cLinks"')));
+    ok('Play video is public and the local-only tools start collapsed and unselected',
+      view.includes('id="cPlay"') && !advanced.includes('id="cPlay"') &&
+      ['cLocker','cVideo','cFind','cLocalInput'].every(id => advanced.includes('id="'+id+'"')) &&
+      !advanced.includes(' checked') && !advanced.includes(' open'),{});
+    ok('the screening has a direct entry, an accessible close and an external fallback',
+      source.includes('id="cWatch"') && view.includes('id="cExit"') && view.includes('id="cOutside"'),{});
+  }
   if (c) {
     const box = {value:''};
     const entry = c.entry?.(box);

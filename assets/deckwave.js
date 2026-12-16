@@ -281,10 +281,55 @@ function DW_failLine(err, dur) {
   const len = isFinite(dur) && dur > 0 ? Math.floor(dur / 60) + ' min ' + Math.round(dur % 60) + ' s long' : 'length unknown';
   return 'the track is ' + len + ' · the analyser stopped with: ' + first;
 }
-async function analyse(file, excerptSec) {
+/* One worker per quick scan. Do not even construct it until a cache miss
+   requires measurement. Keep native decoding and IndexedDB on the page,
+   and transfer only the mono buffer, once. No file handles reach the worker. */
+function backgroundAnalysis() {
+  if (typeof Worker === 'undefined') return null;
+  let worker, disabled = false;
+  function close() {
+    disabled = true;
+    if (worker) worker.terminate();
+    worker = null;
+  }
+  function receive() {
+    return new Promise((resolve, reject) => {
+      worker.onmessage = e => resolve(e.data);
+      worker.onerror = worker.onmessageerror = () => reject(Error('analysis worker unavailable'));
+    });
+  }
+  return {close, async measure(input) {
+    if (disabled) return null;
+    let reply;
+    try {
+      if (!worker) {
+        worker = new Worker('assets/deckwave-analysis.worker.js');
+        const hello = await receive();
+        if (!hello?.ready) throw Error('analysis worker failed to initialise');
+      }
+      const result = receive();
+      worker.postMessage(input, [input.full.buffer]);
+      reply = await result;
+    } catch (e) {
+      close();
+      console.warn('Deckwave: falling back to analysis on this page', e);
+      return null;
+    }
+    if (reply.error) { close(); throw Error(reply.error); }
+    return reply.record;
+  }};
+}
+
+async function analyse(file, excerptSec, lookup, background) {
   const id = file.name + '|' + file.size + '|' + (file.lastModified || 0);
   const hit = await DB.get(id);
   if (hit && hit.v === ANALYSIS_V) return Object.assign({ cached: true }, hit);
+  /* Optional, per scan. A published grid is never inserted into the
+     local analysis cache or substituted for an existing local result. */
+  if (lookup) {
+    const row = await lookup(file);
+    if (row && row.v === ANALYSIS_V && row.id === id) return row;
+  }
 
   const ctx = new AC({ sampleRate: 44100 });
   let buf; try { buf = await decodeAudio(ctx, file); }
@@ -312,6 +357,24 @@ async function analyse(file, excerptSec) {
     for (let i = 0; i < full.length; i++) full[i] += d[i] / chs; }
   ctx.close(); buf = null;                                   /* ← decoded audio gone before WASM */
 
+  const input = { full, sr, dur, excerptSec, id, file:{name:file.name,size:file.size} };
+  full = null;
+  let rec = background && await background.measure(input);
+  if (!rec) {
+    /* A worker that dies after transfer has taken the only copy. Decode
+       again on the ordinary path, never measure a detached buffer. */
+    if (!input.full.byteLength) return analyse(file, excerptSec);
+    rec = await analyseMono(input);
+  }
+  rec.camelot = camelot(rec.key, rec.scale);
+  if (decoder === 'libflac') rec.decoder = 'libflac';      /* only when the browser refused it */
+  return cacheAnalysis(rec);
+}
+
+async function analyseMono(input) {
+  const { sr, dur, excerptSec, id, file } = input;
+  let full = input.full;
+  input.full = null;
   const want = Math.min(dur, excerptSec || 120);
   const start = Math.max(0, Math.floor((dur - want) / 2 * sr));
   const n = Math.floor(want * sr);
@@ -383,7 +446,10 @@ async function analyse(file, excerptSec) {
     v: ANALYSIS_V,
     key, scale, camelot: camelot(key, scale), kstr: +kstr.toFixed(3),
     rms: Math.sqrt(sum / n), zcr: zc / n, dur: +dur.toFixed(1), size: file.size };
-  if (decoder === 'libflac') rec.decoder = 'libflac';      /* only when the browser refused it */
+  return rec;
+}
+
+async function cacheAnalysis(rec) {
   /* DB.put resolves false on a refused write (quota, private mode). The
      record is still good for this session; it just will not be there next
      load. Say so on the record so ingest can count it, instead of a phone
@@ -508,6 +574,7 @@ function dedupe(corpus, opts) {
        recording that shares a title and it keeps its own slot */
     const twin = bucket.find(x => sameRecording(x, t));
     if (!twin) { bucket.push(t); continue; }
+    if (opts?.pinned?.has(twin.id)) continue; /* already queued in a growing set */
     const a = rank(twin), b = rank(t);
     if (b < a || (a === b && twin.conf < t.conf)) bucket[bucket.indexOf(twin)] = t;
   }
@@ -2076,6 +2143,12 @@ const Player = (() => {
         cue: b && b.startedAt >= from + span
           ? laneRow(b, b.startedAt, b.startedAt + 8, Math.ceil(n / 2), budget) : null };
     },
+    /* Let the pick-and-play gesture unlock Web Audio before a long scan.
+       play() still owns the error path and can retry a failed boot. */
+    prime() {
+      boot().catch(() => {});
+      if (ctx?.state === 'suspended') ctx.resume().catch(() => {});
+    },
     async play(seq, from) {
       this.stop();
       const my = gen;                        /* cancellation covers EVERY await */
@@ -2324,6 +2397,14 @@ const Player = (() => {
         if (seq.poolSize === undefined && order.poolSize !== undefined) seq.poolSize = order.poolSize;
         if (seq.leftOut === undefined && Array.isArray(order.leftOut)) seq.leftOut = order.leftOut.filter(t => !seq.includes(t));
       }
+      /* A growing folder can add a tail without cancelling the exact
+         incoming deck already on the audio clock. The ordinary reorder
+         path remains responsible for scheduling the first successor. */
+      if (opts.append && B && !opts.now && seq.length > order.length &&
+          order.every((t,i) => t === seq[i])) {
+        order = seq;
+        return 'extended · ' + (order.length - idx - 1) + ' ahead';
+      }
       order = seq;
       cancelPending();
       const nm = order[idx + 1];
@@ -2443,6 +2524,7 @@ const Player = (() => {
     /* Shared with steering callers; replace through reorder(), never assign
        an unrelated displayed array while a deck still owns this one. */
     get playOrder() { return order; },
+    get revision() { return gen; },
     get planningTempo() { return B && ctx.currentTime <= B.startedAt && B.tempoBefore != null ? B.tempoBefore : tempo; },
     get nextMeta() { return B ? B.track.meta : null; },
     /* The deck that most recently HANDED OVER, while its fade is still
@@ -2619,7 +2701,7 @@ return {
   /* assets.allowCDN = true re-enables runtime fetching of third-party code.
      Off by default on purpose — see the ASSETS comment at the top. */
   assets: ASSETS,
-  DB, LIB, Player, analyse, walk, sequence, dedupe, camelot, camScore, normalise, arc,
+  DB, LIB, Player, analyse, analyseMono, walk, sequence, dedupe, camelot, camScore, normalise, arc,
   retune, get tune() { return tuneMode; },
   get corpus() { return corpus; },
 
@@ -2636,35 +2718,53 @@ return {
      normalise() re-runs across the WHOLE corpus afterwards, not just the new
      records: energy is a constructed index scaled to the corpus min and max,
      so adding material can legitimately move every existing track's figure. */
-  async ingest(files, onProgress) {
-    await bootEssentia();
+  async ingest(files, onProgress, options = {}) {
+    if (!options.ready && !options.lookup) await bootEssentia();
     const have = new Set(corpus.map(t => t.id));
     let added = 0, cached = 0, failed = 0, dupe = 0, uncached = 0;
     const failures = [];
+    const seenRows = [], byId = options.ready ? new Map(corpus.map(t => [t.id,t])) : null;
+    const picked = new Set(), background = options.ready ? backgroundAnalysis() : null;
+    let reused = 0, lastBatch = 0;
     if (!LIB.files) LIB.files = new Map();
-    for (let i = 0; i < files.length; i++) {
-      if (onProgress) onProgress(i + 1, files.length, files[i].name);
-      LIB.add(files[i]);
-      try {
-        const r = await analyse(files[i]);
-        /* the record's camelot code follows the CURRENT tune, whatever tune
-           was live when the cache stamped it — otherwise a cache hit from
-           one tune sits beside a fresh analysis in the other and camScore
-           compares the two (the mixed-corpus trap, ultra review E1) */
-        r.camelot = camelot(r.key, r.scale);
-        /* A fetched file (DWLIBRE's RemoteFile) carries its licence and
-           attribution as `source`; it rides on the record from here — the
-           analysis cache never sees it, the score and the card do. */
-        if (files[i].source) r.source = files[i].source;
-        if (have.has(r.id)) { dupe++; continue; }
-        have.add(r.id); corpus.push(r); added++;
-        if (r.cached) cached++;
-        if (r.uncached) uncached++;
-      } catch (e) { failed++; failures.push({ name: files[i].name, stage: 'analysis', message: String(e.message || e) }); console.warn(files[i].name, e.message); }
-    }
-    normalise(corpus);
+    try {
+      for (let i = 0; i < files.length; i++) {
+        if (onProgress) onProgress(i + 1, files.length, files[i].name);
+        LIB.add(files[i]);
+        try {
+          const r = await analyse(files[i], undefined, options.lookup, background);
+          /* the record's camelot code follows the CURRENT tune, whatever tune
+             was live when the cache stamped it — otherwise a cache hit from
+             one tune sits beside a fresh analysis in the other and camScore
+             compares the two (the mixed-corpus trap, ultra review E1) */
+          r.camelot = camelot(r.key, r.scale);
+          /* A fetched file (DWLIBRE's RemoteFile) carries its licence and
+             attribution as `source`; it rides on the record from here — the
+             analysis cache never sees it, the score and the card do. */
+          if (files[i].source) r.source = files[i].source;
+          if (have.has(r.id)) dupe++;
+          else {
+            have.add(r.id); corpus.push(r); added++;
+            if (r.cached) cached++;
+            if (r.locker) reused++;
+            if (r.uncached) uncached++;
+          }
+          if (byId && !picked.has(r.id)) {
+            picked.add(r.id);
+            seenRows.push(byId.get(r.id) || r);
+          }
+        } catch (e) { failed++; failures.push({ name: files[i].name, stage: 'analysis', message: String(e.message || e) }); console.warn(files[i].name, e.message); }
+        if (byId && seenRows.length > lastBatch && (lastBatch < 2 || seenRows.length >= lastBatch * 2 || options.needsNext?.())) {
+          normalise(corpus);
+          lastBatch = seenRows.length;
+          await options.ready(seenRows);
+        }
+      }
+      normalise(corpus);
+      if (byId && seenRows.length > lastBatch) await options.ready(seenRows);
+    } finally { background?.close(); }
     if (uncached) console.warn('deckwave: ' + uncached + ' record(s) could not be written to the analysis cache (storage refused) — they will be re-analysed next load');
-    return { seen: files.length, added, cached, failed, failures, uncached, duplicates: dupe, corpus: corpus.length };
+    return { seen: files.length, added, cached, failed, failures, uncached, duplicates: dupe, corpus: corpus.length, reused };
   },
 
   /* Individual tracks, multi-select. showOpenFilePicker takes many files in
@@ -2716,7 +2816,7 @@ return {
     return 'corpus cleared';
   },
 
-  async scan(onProgress) {
+  async scan(onProgress, options = {}) {
     /* Picker FIRST — before Essentia boots — so WebKit still counts this as
        inside the click. Used to boot first, which Chromium tolerates and
        Safari does not. */
@@ -2734,8 +2834,9 @@ return {
       via = folder ? 'folder-input' : 'files-input';
       if (!files.length) throw new Error('nothing picked');
     }
-    const r = await this.ingest(files, onProgress);
-    return { files: files.length, analysed: r.corpus, cached: r.cached,
+    if (options.order) files = options.order(files);
+    const r = await this.ingest(files, onProgress, options);
+    return { files: files.length, analysed: r.corpus, cached: r.cached, reused:r.reused,
              failed: r.failed, failures: r.failures, uncached: r.uncached, added: r.added, duplicates: r.duplicates, via };
   },
 
@@ -2902,6 +3003,7 @@ return {
   get blend() { return Player.blend; },
   get nowMeta() { return Player.nowMeta; },
   get playOrder() { return Player.playOrder; },
+  get revision() { return Player.revision; },
   get planningTempo() { return Player.planningTempo; },
   get nextMeta() { return Player.nextMeta; },
   get nextDeck() { return Player.nextDeck; },

@@ -97,13 +97,16 @@ const api = {
      one fact instead of each remembering its own */
   get kind() { return stream ? kind : null; },
 
-  async tab() {
+  async tab({currentTab = false} = {}) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia)
       throw new Error('getDisplayMedia unavailable');
     const mine = ++request;
     const candidate = await navigator.mediaDevices.getDisplayMedia({
       video: true,
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      ...(currentTab ? { preferCurrentTab:true, selfBrowserSurface:'include',
+        systemAudio:'exclude', surfaceSwitching:'exclude' } : {}),
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+        ...(currentTab ? { suppressLocalAudioPlayback:false } : {}) }
     });
     return adopt(candidate, mine, 'tab');
   },

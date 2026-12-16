@@ -161,24 +161,56 @@ async function libraryChecks(){
   ok('control: unambiguous legacy name still resolves',lib.find({name:'02 Outro'})===c,{size:lib.find({name:'02 Outro'})?.size});
   ok('ambiguous legacy name refuses instead of choosing a recording',!lib.find({name:'01 Intro'}),{size:lib.find({name:'01 Intro'})?.size});
   ok('unknown explicit identity never falls back to another file',!lib.find({id:'01 Intro.wav|99|9',name:'01 Intro'}),{size:lib.find({id:'01 Intro.wav|99|9',name:'01 Intro'})?.size});
-  const ingestStart=core.indexOf('  async ingest(files, onProgress) {'),ingestEnd=core.indexOf('\n  },',ingestStart);
+  const ingestStart=core.indexOf('  async ingest(files, onProgress'),ingestEnd=core.indexOf('\n  },',ingestStart);
+  let opened=0,closed=0,offThread=0;
   const api=vm.runInNewContext('({'+core.slice(ingestStart,ingestEnd+5)+'})',{LIB:lib,corpus:[],console,norm,
-    bootEssentia:async()=>{},analyse:async f=>({id:f.name+'|'+f.size+'|'+f.lastModified,name:f.name.replace(/\.wav$/,''),key:'C',scale:'minor'}),camelot:()=> '8A',normalise:()=>{}});
+    backgroundAnalysis:()=>{opened++;return {close:()=>closed++}},
+    bootEssentia:async()=>{},analyse:async (f,sec,lookup,job)=>{
+      if(job)offThread++;
+      return {id:f.name+'|'+f.size+'|'+f.lastModified,name:f.name.replace(/\.wav$/,''),key:'C',scale:'minor'};
+    },camelot:()=> '8A',normalise:()=>{}});
   lib.files=new Map();const added=await api.ingest([a,b,c]);
   ok('incremental ingest uses the same identities as folder reopening',added.added===3&&lib.files.size===3&&lib.find(ma)===a&&lib.find(mb)===b,{added:added.added,files:lib.files.size,first:lib.find(ma)?.size,second:lib.find(mb)?.size});
+  const events=[];
+  await api.ingest([b,a,c],i=>events.push('read '+i),{ready:rows=>events.push('ready '+rows.length)});
+  ok('quick scan yields the first recording before reading the second, including on a warm library',
+    events.join() === 'read 1,ready 1,read 2,ready 2,read 3,ready 3',{events});
+  ok('only a quick scan opens a background job, shared by the batch and closed at the end',
+    opened===1&&closed===1&&offThread===3,{opened,closed,offThread});
+  try { await api.ingest([a],null,{ready(){throw Error('interrupted')}}); } catch (_) {}
+  ok('an interrupted queue releases its background job',opened===2&&closed===2,{opened,closed});
 }
 function captureRig(){
   const rig={nodes:[],started:[],now:0};
   const input=deferred(),tab=deferred();
   function AC(){return {destination:{},resume(){return Promise.resolve();},createMediaStreamSource:()=>audioNode('capture',rig),createAnalyser:()=>audioNode('analyser',rig),createGain:()=>audioNode('sink',rig),createChannelSplitter:()=>audioNode('split',rig)};}
-  const sandbox={console,navigator:{mediaDevices:{getUserMedia:()=>input.promise,getDisplayMedia:()=>tab.promise}},AudioContext:AC};sandbox.window=sandbox;
-  vm.runInNewContext(listen,sandbox);return {...rig,input,tab,api:sandbox.DWLISTEN};
+  let options;
+  const sandbox={console,navigator:{mediaDevices:{getUserMedia:()=>input.promise,getDisplayMedia:o=>{options=o;return tab.promise;}}},AudioContext:AC};sandbox.window=sandbox;
+  vm.runInNewContext(listen,sandbox);return {...rig,input,tab,get options(){return options;},api:sandbox.DWLISTEN};
 }
 function stream(name,hasAudio=true){const audio={label:name,readyState:'live',onended:null,stop(){this.readyState='ended';}},video={readyState:'live',stop(){this.readyState='ended';}};
   return {audio,video,getTracks:()=>hasAudio?[audio,video]:[video],getAudioTracks:()=>hasAudio?[audio]:[],getVideoTracks:()=>[video]};}
 async function captureChecks(){
   {
+    const r=captureRig(),late=stream('closed');
+    const pending=r.api.tab({currentTab:true}).catch(e=>e.message);
+    r.api.stop(); r.tab.resolve(late);
+    const result=await pending;
+    ok('closing the video cancels a pending tab request and releases every late track',
+      !r.api.active && result==='capture superseded' && late.getTracks().every(t=>t.readyState==='ended'),{result});
+  }
+  {
+    const r=captureRig(),a=stream('Deckwave');
+    r.tab.resolve(a); await r.api.tab({currentTab:true});
+    ok('in-deck YouTube capture prefers this tab with audible playback and discards video',
+      r.options.preferCurrentTab && r.options.selfBrowserSurface==='include' &&
+      r.options.systemAudio==='exclude' && r.options.audio.suppressLocalAudioPlayback===false &&
+      a.video.readyState==='ended' && r.api.kind==='tab',r.options);
+    r.api.stop();
+  }
+  {
     const r=captureRig(),a=stream('mic'),b=stream('tab');r.input.resolve(a);await r.api.mic();const oldEnded=a.audio.onended,oldNodes=r.nodes.slice();r.tab.resolve(b);await r.api.tab();
+    ok('ordinary tab capture keeps the generic chooser', !r.options.preferCurrentTab, r.options);
     ok('capture replacement stops the predecessor and disconnects its graph',a.audio.readyState==='ended'&&oldNodes.every(n=>n.disconnected),{oldTrack:a.audio.readyState,disconnected:oldNodes.map(n=>!!n.disconnected)});
     oldEnded();ok('an old ended event cannot stop the new capture',r.api.active&&r.api.kind==='tab'&&b.audio.readyState==='live',{active:r.api.active,kind:r.api.kind,newTrack:b.audio.readyState});
     r.api.stop();ok('Stop ends every acquired stream and disconnects all capture nodes',a.audio.readyState==='ended'&&b.audio.readyState==='ended'&&!r.api.active&&r.nodes.every(n=>n.disconnected),{old:a.audio.readyState,current:b.audio.readyState,active:r.api.active,disconnected:r.nodes.map(n=>!!n.disconnected)});

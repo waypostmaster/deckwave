@@ -646,6 +646,7 @@ function mount(hostEl) {
   app.innerHTML = `
    <div class="bar" part="header"><div class="station"><h1>DECKWAVE.FM</h1>
      <button type="button" id="cToggle" aria-expanded="false" aria-controls="cRoom"><i></i><span>Open</span> The Claudia Update</button></div>
+     <button type="button" id="cWatch" aria-expanded="false" aria-controls="cCinema">▶ Watch BY NAME<small>YouTube · sound on</small></button>
      ${[['track','kPos'],['tempo','kBpm'],['key','kKey'],['stretch','kStr'],
         ['bass hits','kHit'],['register','kReg']]
         .map(([l,i]) => `<div class="kv"><u>${l}</u><b id="${i}">-</b></div>`).join('')}
@@ -992,6 +993,8 @@ function mount(hostEl) {
     $('kPos').textContent = s.of ? (((pos > -1 ? pos : s.idx)+1)+'/'+(set.length || s.of)) : '-';
     $('kBpm').textContent = s.tempo || '-';
     $('kKey').textContent = t ? t.camelot : '-';
+    const analysis = t?.locker ? 'Locker analysis · exact file match' : t ? 'Local analysis' : '';
+    $('kBpm').title = $('kKey').title = analysis;
     $('kKey').className = 'p';
     let str = '-', warn = false;
     if (t && t._unlocked) str = '∿';
@@ -1075,7 +1078,7 @@ function mount(hostEl) {
         : '';
       return `<button type="button" class="tr ${cls}${t._unlocked ? ' free' : ''}" data-i="${i}" aria-label="${esc(t.name)} · track actions"${i === cur ? ' aria-current="true"' : ''}${free}>`
            + `<i>${String(i+1).padStart(3,'0')}</i>`
-           + `<s>${esc(clean(t.name).slice(0,46))}</s>`
+           + `<s>${t.locker ? 'Locker · ' : ''}${esc(clean(t.name).slice(0,46))}</s>`
            + `<em>${t._unlocked ? '∿ ' : ''}${Math.round(t.bpm)} ${esc(t.camelot)}</em></button>`;
     }).join('');
     /* A row click opens the steering menu rather than jumping. Jumping is
@@ -1478,7 +1481,7 @@ function mount(hostEl) {
     at('cScope', (c, w, h) => P.scope(c, w, h, T, D.wave));
     at('cPunch', (c, w, h) => P.punch(c, w, h, T, D.flux || 0, performance.now(), D.hits));
     at('cArc',   (c, w, h) => P.arc(c, w, h, T));
-    if (dash.claudia) dash.claudia.update(D);
+    if (dash.claudia) dash.claudia.update(D, T);
     if (dash.lanes.visible()) at('cLanes', (c, w, h) => dash.lanes.draw(c, w, h, T, D));
   };
 
@@ -1492,7 +1495,7 @@ function mount(hostEl) {
 
   buildTransport(dash);
   offerResume();   /* after the transport, so syncPhl exists for the phone drawer */
-  if ($('resume').hidden && !window.DW.nowMeta && innerWidth > 720) dash.claudia?.open();
+  if (!window.DW.nowMeta && !dash.claudia?.openShared?.() && $('resume').hidden && innerWidth > 720) dash.claudia?.open();
   return dash;
 }
 
@@ -1564,16 +1567,17 @@ function buildTransport(dash) {
   /* keep the screen awake for the length of a scan — the page is paused
      when it is off, and a locked phone lost the keeper a 189-track pass */
   const PH = () => window.DWPHONE;
-  const scanBtn = btn('scan', async () => {
+  const runScan = async (options = {}) => {
     if (scanBtn.disabled) return;
     scanBtn.disabled = true;
     const progress = msg => { log(msg); dash.claudia?.scanning(msg); };
     progress('pick your music folder…');
     if (PH()) PH().hold('scan');
     try {
-      const r = await window.DW.scan((i, n, nm) => progress(i + '/' + n + ' ' + nm.slice(0, 40)));
+      const r = await window.DW.scan((i, n, nm) => progress(i + '/' + n + ' ' + nm.slice(0, 40)), options);
       if (r.failures && r.failures.length) dash.reportIssue(r, 'scan');
       progress(r.added + ' added · ' + r.analysed + ' in corpus · ' + r.cached + ' cached'
+        + (options.lookup ? ' · ' + (options.lookup.status || (r.reused ? r.reused + ' verified Locker grids' : 'local analysis')) : '')
         + (r.duplicates ? ' · ' + r.duplicates + ' already had' : '')
         + (r.failed ? ' · ' + r.failed + ' failed' : '')
         + (r.uncached ? ' · ' + r.uncached + ' not cached (storage refused — re-analysed next load)' : '')
@@ -1586,7 +1590,9 @@ function buildTransport(dash) {
       progress(e && e.name === 'AbortError' ? 'scan cancelled' : String((e && e.message) || e));
       if (e.name !== 'AbortError') dash.reportIssue(e, 'scan');
     } finally { scanBtn.disabled = false; dash.claudia?.scanning(null); if (PH()) PH().release('scan'); }
-  }, true);
+  };
+  const scanBtn = btn('scan', () => runScan(), true);
+  dash.scan = runScan;
 
   /* Individual tracks, multi-select. Folders come in one at a time because
      showDirectoryPicker only ever returns one — that is the browser, not us.

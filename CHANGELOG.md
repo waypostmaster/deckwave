@@ -4,6 +4,13 @@ Versions are recorded here and in the package filename. Earlier packages from
 the 2026-08-17 session were overwritten in place and no longer exist — this
 file begins the lineage that will be preserved.
 
+## 0.9.2 · Widescreen & Quick Play · 2026-12-16
+
+- Open [BY NAME in Deckwave](https://deckwave.fm/?v=s8Fh_LgNX3A) or share a link with one YouTube video ID. The video waits for **Play video**. No folder is needed.
+- Resize the widescreen picture in the instrument grid. BY NAME and That One Instead include recording measurements synchronized to the player clock. For other videos, use optional tab audio sharing in a supported browser.
+- **Pick folder & play** starts the first eligible track while the rest scan. **Scan only** lets you review tracks before playback.
+- **Advanced · Match local files** holds local ID lists, the muted picture option and optional Locker analysis. Local music and personal playlists stay on your device.
+
 ## 0.9.1 · Mix Lanes · 2026-12-15
 
 - Watch the two local recordings move past a shared playhead at three zoom levels. The incoming track gets an eight-second preview before it enters the live view.
