@@ -22,17 +22,16 @@
                  rendering off the Player's analyser tap. The two vendored
                  files (vendor/butterchurn*.min.js, pinned, see
                  vendor/README.md for provenance) are loaded LAZILY on the
-                 first party request — a page that never opens the popout
-                 never executes them. The visualizer connects to
+                 first party or Llama request. The popout connects to
                  DW.Player.analyser (audio fan-out to analysis nodes only;
                  nothing audible changes and no detector's input moves).
                  Presets rotate every CYCLE seconds; a click on the window
                  jumps to the next one. CYCLE is decorative pacing, not a
                  calibration.
 
-   HONESTY NOTES. The party layer is deliberately NOT a panel: panels are
-   measured instruments and Milkdrop is decoration — keeping it in the
-   popout keeps the dashboard honest. And the popout dies with the opener:
+   The party layer is decoration. Llama mode on the main deck shares only
+   the loader and preset selection. It owns a separate canvas and uses the
+   dashboard's existing sample buffers. The popout dies with the opener:
    reloading the main page orphans the window on its last frame (the
    drawing functions lived in the opener). That is a property of the
    design, not a bug to fix with a SharedWorker three days before launch.
@@ -188,6 +187,26 @@ function loadScript(src) {
     document.head.appendChild(s);
   });
 }
+/* Concurrent first opens share script loads. A failed fetch can be retried. */
+let loading = null;
+async function milkdrop() {
+  if (!loading) loading = (async () => {
+    if (!window.butterchurn) await loadScript('vendor/butterchurn.min.js');
+    if (!window.butterchurnPresets) await loadScript('vendor/butterchurn-presets.min.js');
+  })().finally(() => { loading = null; });
+  await loading;
+  const BC = window.butterchurn && (window.butterchurn.default || window.butterchurn);
+  const PR = window.butterchurnPresets && (window.butterchurnPresets.default || window.butterchurnPresets);
+  if (!BC || !BC.createVisualizer) throw new Error('butterchurn did not expose createVisualizer');
+  const presets = PR && PR.getPresets ? PR.getPresets() : PR;
+  const names = presets ? Object.keys(presets) : [];
+  if (!names.length) throw new Error('no presets in the pack');
+  return { BC, presets, names };
+}
+function stepIndex(current, count) {
+  return current < 0 ? Math.floor(Math.random() * count)
+    : (current + 1 + Math.floor(Math.random() * Math.max(1, count - 1))) % count;
+}
 async function ensureButterchurn() {
   if (bc) return true;
   if (bcLoading) return false;
@@ -196,14 +215,9 @@ async function ensureButterchurn() {
   if (!an) { bcErr = 'the audio graph is not up yet — press ▶ once, then choose party again'; return false; }
   bcLoading = true;
   try {
-    if (!window.butterchurn) await loadScript('vendor/butterchurn.min.js');
-    if (!window.butterchurnPresets) await loadScript('vendor/butterchurn-presets.min.js');
-    const BC = window.butterchurn && (window.butterchurn.default || window.butterchurn);
-    const PR = window.butterchurnPresets && (window.butterchurnPresets.default || window.butterchurnPresets);
-    if (!BC || !BC.createVisualizer) throw new Error('butterchurn did not expose createVisualizer');
-    bcPresets = (PR && PR.getPresets) ? PR.getPresets() : PR;
-    bcNames = bcPresets ? Object.keys(bcPresets) : [];
-    if (!bcNames.length) throw new Error('no presets in the pack');
+    const { BC, presets, names } = await milkdrop();
+    if (closed() || mode !== 'party') return false;
+    bcPresets = presets; bcNames = names;
     const W = (win && win.innerWidth) || 960, H = (win && win.innerHeight) || 540;
     bcv.width = W; bcv.height = H;
     bc = BC.createVisualizer(an.context, bcv, { width: W, height: H });
@@ -216,7 +230,7 @@ async function ensureButterchurn() {
 function nextPreset() {
   if (!bc || !bcNames.length) return null;
   /* a random step of at least 1 — never the same preset twice in a row */
-  bcIdx = (bcIdx + 1 + Math.floor(Math.random() * Math.max(1, bcNames.length - 1))) % bcNames.length;
+  bcIdx = stepIndex(bcIdx, bcNames.length);
   const name = bcNames[bcIdx];
   try { bc.loadPreset(bcPresets[name], 2.7); bcAt = performance.now(); } catch (e) { bcErr = String((e && e.message) || e); }
   return name;
@@ -250,6 +264,7 @@ async function set(k) {
 
 return {
   set,
+  milkdrop, stepIndex,
   nextPreset,
   get mode() { return mode === 'panel' ? panel : mode; },
   /* THE PANEL THIS WINDOW IS ADVANCING, or null.

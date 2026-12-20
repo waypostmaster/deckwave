@@ -344,6 +344,7 @@ function screening(dash, disabled, featured) {
   function start(video,prepareOnly=false) {
     if (frame || queued || disabled() || !watchUrl(video)) return;
     if (prepareOnly ? window.DW.nowMeta : !watchGate(window.DW, text => window.confirm(text))) return;
+    dash.llama?.close();
     priorFocus = sr.activeElement; priorScroll = tri.scrollTop;
     app.classList.add('screening');
     tri.prepend(...panels);
@@ -961,7 +962,7 @@ function mount(dash, scan, keepDupes) {
   }
   function open() {
     cinema.stop(); dash.setMini(false);
-    if (innerWidth <= 720) dash.lanes?.close();
+    if (innerWidth <= 720) { dash.lanes?.close(); dash.llama?.close(); }
     app.classList.add('c-open'); room.hidden = false;
     toggle.setAttribute('aria-expanded', 'true');
     toggle.querySelector('span').textContent = 'Close';
@@ -1123,6 +1124,7 @@ function mount(dash, scan, keepDupes) {
       ghost.clear(room); ownMark = false; dash.refreshGhost();
     }
     if (panels.length || selected) {
+      dash.llama?.close();
       dash.lanes?.close();
       dash.setMini(false); app.classList.remove('ph-list'); dash.syncPhl();
       dash.slots.feature(panels);

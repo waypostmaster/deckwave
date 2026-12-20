@@ -168,7 +168,7 @@ Deckwave is **AGPL-3.0**, because Essentia.js is AGPL-3.0 and this is a combined
 | [SoundTouchJS AudioWorklet](https://github.com/cutterbl/SoundTouchJS) | MPL-2.0 in current versions — **pin your version** |
 | [libflac.js](https://github.com/mmig/libflac.js) | MIT |
 | libFLAC (Xiph) | BSD-style |
-| [butterchurn](https://github.com/jberg/butterchurn) 2.6.7 | MIT — loaded lazily by the popout's party mode only |
+| [butterchurn](https://github.com/jberg/butterchurn) 2.6.7 | MIT — loaded on request by Llama and the popout party mode |
 | [butterchurn-presets](https://github.com/jberg/butterchurn-presets) 2.4.7 | MIT per its repository — same lazy load; the presets' lineage is stated in `NOTICE` |
 
 See `NOTICE`.

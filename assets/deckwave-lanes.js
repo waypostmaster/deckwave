@@ -180,6 +180,7 @@ window.DWLANES = (() => {
     }
     toggle.onclick = () => {
       if (visible() && app.querySelector('.main').getClientRects().length) { close(); return; }
+      dash.llama?.close();
       dash.claudia?.close();
       if (app.classList.contains('mini')) dash.setMini(false);
       app.classList.remove('ph-list'); dash.syncPhl();

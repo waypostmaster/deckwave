@@ -83,8 +83,8 @@ butterchurn — MIT  (version 2.6.7, PINNED)
   Copyright (c) 2013-2018 Jordan Berg. A WebGL reimplementation of the
   Milkdrop 2 visualizer (Milkdrop 2's own source was BSD-released by
   Nullsoft in 2013; no Winamp-proprietary code is involved). Vendored
-  unmodified as vendor/butterchurn.min.js; loaded lazily by the popout's
-  party mode only. Licence text: vendor/LICENSE.butterchurn.txt.
+  unmodified as vendor/butterchurn.min.js; loaded on request by Llama
+  or the party popout. Licence text: vendor/LICENSE.butterchurn.txt.
 
 butterchurn-presets — MIT per its repository  (version 2.4.7, PINNED)
   https://github.com/jberg/butterchurn-presets

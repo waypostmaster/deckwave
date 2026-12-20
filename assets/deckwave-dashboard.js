@@ -468,6 +468,72 @@ button.phl{display:none}
   #mixLanes .lane-status{flex-basis:100%;padding:3px}
   #laneBack{margin-left:auto}
 }
+
+/* Llama occupies the listening area only. The queue and transport keep
+   their normal geometry, and dropping out restores the same panel grid. */
+.bar .versions{display:inline-flex;align-items:center;min-height:24px;font-size:10px;
+  letter-spacing:.08em;color:var(--ac);text-decoration:none;white-space:nowrap}
+.bar .versions:is(:hover,:focus-visible){text-decoration:underline}
+#llamaToggle[hidden]{display:none}
+#llamaToggle{color:var(--ac);padding:4px 10px;min-height:30px;display:inline-flex;
+  align-items:center;gap:7px;border-color:var(--ac);font-weight:700}
+#llamaToggle svg{width:16px;height:18px;fill:currentColor}
+#llamaToggle:is(:hover,[aria-pressed=true]){background:var(--ac);color:var(--bg)}
+.app.screening #llamaToggle,.app.llama .main>.strip,.app.llama .tri{display:none!important}
+.app.llama .main{grid-template-rows:minmax(0,1fr)!important;min-width:0}
+#llama{position:relative;overflow:hidden;isolation:isolate;min-height:0;min-width:0;
+  background:radial-gradient(ellipse at 50% 110%,#142446,transparent 64%),#070816;color:#f8faff}
+#llama canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#llama .ll-info{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:10px;
+  align-items:center;pointer-events:none;letter-spacing:.1em;font-size:10px}
+#llama .ll-info>*{padding:7px 9px;background:#060a1deb;
+  border:1px solid #ffffff38;border-radius:4px}
+#llama .ll-info b{color:#82fce4;text-transform:uppercase;white-space:nowrap}
+#llama .ll-info span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#llama .ll-meter{flex:0 0 82px}
+#llama .ll-meter i{display:block;height:4px;background:repeating-linear-gradient(to right,#82fce4 0 3px,transparent 3px 4px)}
+#llama .ll-meter i+i{margin-top:3px;background:repeating-linear-gradient(to right,#ff6eb2 0 3px,transparent 3px 4px)}
+#llama .ll-note{position:absolute;inset:40px 0 52px;overflow:auto;display:flex;align-items:center;
+  justify-content:center;flex-direction:column;gap:12px;text-align:center;
+  font-size:13px;line-height:1.5;padding:16px;background:#0608158c}
+#llama .ll-note svg{width:54px;height:60px;fill:#82fce4;filter:drop-shadow(0 0 20px #5bffe455)}
+#llama .ll-note span{max-width:33em}
+#llama .ll-note:has(#llEnable:not([hidden])){background:#070b1c}
+#llama #llEnable:focus-visible,#llama #llBack:focus-visible{outline:2px solid #ffcf80;outline-offset:2px}
+#llama:has(#llEnable:not([hidden])) .ll-info b{color:#ffd28c}
+@media(max-height:800px),(max-width:720px){
+  #llama .ll-note{gap:6px;padding:5px 9px;font-size:12px;line-height:1.35;justify-content:safe center}
+  #llama .ll-note svg{display:none}
+}
+#llama .ll-controls{position:absolute;left:0;right:0;bottom:0;padding:24px 12px 12px;
+  display:flex;gap:6px;background:linear-gradient(transparent,#020515cc)}
+#llama button{line-height:1.2;min-height:36px;font-size:10px;font-weight:600;
+  letter-spacing:.08em;border-radius:4px;color:#f8faff;background:#080d22ed;border-color:#99abd7}
+#llama button:is(:enabled:hover,[aria-pressed=true]),#llama #llEnable{color:#091428;background:#82fce4;border-color:#82fce4}
+#llama button:disabled{color:#acb3ce;border-color:#444c65;cursor:default}
+#llBack{margin-left:auto}
+#llama [hidden]{display:none!important}
+#llama:fullscreen{width:100%;height:100%}
+@media(max-width:720px){
+  #llamaToggle{min-height:34px}
+  #llama .ll-controls{gap:4px;padding:15px 6px 7px}
+  #llama button{padding:5px 8px;min-height:40px;letter-spacing:.03em}
+  #llama .ll-info{top:8px;left:6px;right:6px;gap:4px;font-size:9px}
+}
+/* Leave a usable stage even when the transport wraps on a small phone. */
+@media(max-width:720px) and (max-height:740px),(max-width:360px){
+  .app.llama .bar :is(.kv,.lk,#cToggle,#cWatch){display:none}
+  .app.llama .bar{padding:5px 7px;gap:5px}
+  .app.llama .bar h1{font-size:10px;letter-spacing:.16em}
+  .app.llama #lanesToggle{margin-left:auto}
+  .app.llama .tp{gap:4px}
+  .app.llama .tp button{padding:9px 8px}
+  #llama .ll-note svg{display:none}
+}
+@media(max-height:500px){
+  #llama .ll-note svg{display:none}
+  .app.llama .tp{max-height:35dvh;overflow-y:auto}
+}
 `;
 
 /* ── the status line does not keep a countdown it can no longer keep ─────
@@ -645,12 +711,15 @@ function mount(hostEl) {
   const app = document.createElement('div'); app.className = 'app';
   app.innerHTML = `
    <div class="bar" part="header"><div class="station"><h1>DECKWAVE.FM</h1>
+     <a class="versions" href="https://deckwave.fm/versions/" target="_blank" rel="noopener" title="Open earlier versions of Deckwave in a new tab">Versions ↗</a>
      <button type="button" id="cToggle" aria-expanded="false" aria-controls="cRoom"><i></i><span>Open</span> The Claudia Update</button></div>
      <button type="button" id="cWatch" aria-expanded="false" aria-controls="cCinema">▶ Watch BY NAME<small>YouTube · sound on</small></button>
      ${[['track','kPos'],['tempo','kBpm'],['key','kKey'],['stretch','kStr'],
         ['bass hits','kHit'],['register','kReg']]
         .map(([l,i]) => `<div class="kv"><u>${l}</u><b id="${i}">-</b></div>`).join('')}
      <button id="lanesToggle" type="button" aria-controls="mixLanes" aria-pressed="false">Mix lanes</button>
+     <button id="llamaToggle" type="button" aria-controls="llama" aria-pressed="false"
+       title="Llama mode · MilkDrop visuals follow your mix. Contains rapid movement and flashes.">Llama</button>
      <div class="lk">
        <!-- Two links, not four, since 2026-10-09 (UI review, Part 5 decision 4).
             The channel and Bandcamp links went: promotional, and the review
@@ -675,6 +744,7 @@ function mount(hostEl) {
           .map(([l,i]) => `<div class="strip"><u>${l}</u><div class="cw"><canvas id="${i}" part="${i}"></canvas></div></div>`).join('')}
      </div>
      <section id="mixLanes" aria-label="Mix lanes" hidden></section>
+     <section id="llama" aria-label="Llama music visualizer" hidden></section>
      <!-- data-gl: this label carries the word "energy" and was the ONE place
           it appeared on screen with no hover saying CONSTRUCTED (45% loudness,
           25% brightness, 30% tempo — weights chosen, not fitted). Every panel
@@ -1468,6 +1538,9 @@ function mount(hostEl) {
 
   if (window.DWNOWPLAYING) window.DWNOWPLAYING.mount(dash);
   dash.lanes = window.DWLANES.mount(dash);
+  // An old cached loader or a missing visualizer must leave the deck usable.
+  if (window.DWLLAMA && window.DWPOPOUT?.milkdrop) dash.llama = window.DWLLAMA.mount(dash);
+  else $('llamaToggle').hidden = true;
 
   /* fixed strips the slots do not own */
   dash.drawFixed = (T, D) => {
@@ -1483,6 +1556,7 @@ function mount(hostEl) {
     at('cArc',   (c, w, h) => P.arc(c, w, h, T));
     if (dash.claudia) dash.claudia.update(D, T);
     if (dash.lanes.visible()) at('cLanes', (c, w, h) => dash.lanes.draw(c, w, h, T, D));
+    if (dash.llama?.visible()) dash.llama.draw(D);
   };
 
   /* One loop, started once. Never wrap it to add a feature — add the feature
@@ -1822,7 +1896,7 @@ function buildTransport(dash) {
      screen, so the next tap went back to the panels (UI review §19) */
   const syncPhl = () => {
     const on = app.classList.contains('ph-list');
-    if (on && innerWidth <= 720) dash.lanes.close();
+    if (on && innerWidth <= 720) { dash.lanes.close(); dash.llama?.close(); }
     phl.textContent = on ? '▦ panels' : '☰ set';
     phl.className = 'phl' + (on ? ' hot' : '');
   };
@@ -2042,7 +2116,11 @@ function buildTransport(dash) {
       const popOpts = [{ k: 'off', n: 'off' }]
         .concat((window.DWPANELS ? window.DWPANELS.list() : []).map(p => ({ k: p.k, n: p.n, hint: p.hint })))
         .concat([{ k: 'party', n: 'party · milkdrop', hint: 'butterchurn, vendored MIT · decoration, not an instrument · needs ▶ first' }]);
-      select('⇱ popout', popOpts, async k => {
+      const popup = select('⇱ popout', popOpts, async k => {
+        if (k === 'party' && !window.confirm('Sensory warning — flashing lights and rapid motion. Start the MilkDrop popout?')) {
+          popup.set(PO.mode);
+          return;
+        }
         try { log('popout: ' + await PO.set(k)); }
         catch (e) { log('popout: ' + String((e && e.message) || e)); }
       }, 'off', GRP.out);
@@ -2496,7 +2574,7 @@ function buildTransport(dash) {
   /* ONE painter for the four writes compact makes; dash.prepare() leaves
      compact through it too (UI review §19 — it used to drop `mini` alone) */
   const setMini = on => {
-    if (on) { dash.claudia?.close(); dash.lanes.close(); }
+    if (on) { dash.claudia?.close(); dash.lanes.close(); dash.llama?.close(); }
     app.classList.toggle('mini', on);
     dash.host.classList.toggle('mini-host', on);
     const nl = $('nowline'); if (nl) nl.style.display = on ? 'block' : 'none';

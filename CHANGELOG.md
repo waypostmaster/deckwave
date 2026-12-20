@@ -4,6 +4,12 @@ Versions are recorded here and in the package filename. Earlier packages from
 the 2026-08-17 session were overwritten in place and no longer exist — this
 file begins the lineage that will be preserved.
 
+## 0.9.3 · Llama · 2026-12-20
+
+- Open **Llama** to run a visualizer in the deck. It follows the playing audio or a connected input. Use Next, hold a look or expand it to full screen.
+- Flashing lights and quick motion are opt-in. The panel view stays available, and the separate party window also asks first.
+- **Versions** opens the previous player and the download archive in a new tab.
+
 ## 0.9.2 · Widescreen & Quick Play · 2026-12-16
 
 - Open [BY NAME in Deckwave](https://deckwave.fm/?v=s8Fh_LgNX3A) or share a link with one YouTube video ID. The video waits for **Play video**. No folder is needed.

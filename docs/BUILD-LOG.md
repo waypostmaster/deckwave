@@ -5047,3 +5047,18 @@ inside `blendNow()` and `blendBack()`.
 - **[MEASURED]** All 1,487 checks in the 17 public suites passed. The
   player accepts a single YouTube video ID. Sharing another browser
   tab's sound still requires a separate action and browser support.
+
+**Ledger 190 · Llama and earlier players · 0.9.3 (2026-12-20).**
+
+- A listener chooses Llama and accepts the sensory warning to start
+  MilkDrop. The popout asks separately. A change to reduced motion
+  stops the in-deck visuals and requires a fresh choice. No change to
+  sound routing, track selection or the audio detectors.
+- Versions opens a separately playable 0.9.2 with the previous scripts,
+  styles and libraries. Nine older ZIPs are linked with 0.8.1 marked
+  for its known startup failure.
+- All 1,522 checks in 18 suites passed. Chrome ran the visualizer on
+  a generated stereo pulse, exercised Next, Hold, full screen and
+  reduced motion, and kept the audio context running. Checked consent
+  and exit at widths 320, 390, 667 and 1366. The browser was muted.
+  This does not establish performance on another GPU or physical phone.

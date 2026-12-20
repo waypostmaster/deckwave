@@ -59,6 +59,7 @@
 <script src="assets/deckwave-nav-fast.js"></script>
 <script src="assets/deckwave-loop.js"></script>
 <script src="assets/deckwave-popout.js"></script>
+<script src="assets/deckwave-llama.js"></script>
 <script src="assets/deckwave-events.js"></script>
 <script src="assets/deckwave-render.js"></script>
 <script src="assets/deckwave-lanes.js"></script>
@@ -92,15 +93,15 @@
      after the dashboard (panel-wayposts / panel-centre / panel-route) hang
      no global at all — they call DWPANELS.register and the slot machinery
      falls back when an id is missing, so they are deliberately not here.
-     butterchurn is lazy (the popout fetches it on the first party request)
-     and is deliberately not here either. */
+     Llama and the popout both request Butterchurn on demand.
+     The rendering library itself stays out of the boot gate. */
   const need = ['DW','DWPHRASE','DWFLAC','DWSCORE','DWLISTEN','DWPANELS','DWMSG','DWCACHE',
-                'DWLIBRE','DWPHONE','DWNAV','DWNOWPLAYING','DWSPRITES','DWLOOP','DWPOPOUT',
+                'DWLIBRE','DWPHONE','DWNAV','DWNOWPLAYING','DWSPRITES','DWLOOP','DWPOPOUT','DWLLAMA',
                 'DWEVENTS','DWRENDER','DWLANES','DWDASH','DWVIDEO','DWTAGS','DWCLAUDIA'];
   const missing = need.filter(k => typeof window[k] === 'undefined');
   if (missing.length) {
     boot.innerHTML = '<b>DECKWAVE</b>failed to load: ' + missing.join(', ') +
-      '<i>Check that assets/ and vendor/ are present and served over HTTPS.</i>';
+      '<i>Check that assets/ and vendor/ are present and served over HTTPS.</i><a style="color:inherit" href="https://deckwave.fm/versions/" target="_blank" rel="noopener">Open earlier versions</a>';
     return;
   }
   /* The gate used to be "no showDirectoryPicker, no Deckwave", which turned
