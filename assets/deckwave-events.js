@@ -358,9 +358,13 @@ function speak(text, opts) {
    we would have to apologise for. Everything in it is derived, nothing
    is new measurement:
 
-     · track position = DW.elapsed × deck.rate (elapsed is
-       ctx.currentTime-based; the source's playbackRate scales media
-       time), looked up in the track's own beat grid;
+     · track position = the deck's own `sourceTime`: seconds into the
+       FILE, counting the part before the first beat that a deck skips and
+       every tempo ramp. Until 2026-12-22 it was DW.elapsed × deck.rate,
+       which counts from where the deck STARTED, so beats and the muted
+       video ran late by the skipped part. That product is
+       still the answer for an engine without sourceTime. Looked up in the
+       track's own beat grid;
      · `bar` assumes every 4th beat from the first — the same documented
        4/4 assumption the whole engine makes (ROADMAP D10: 104 of 189
        grids carry runs at another spacing; a bar figure inside one of
@@ -382,8 +386,13 @@ function pulse() {
   const DW = window.DW;
   if (!DW || !DW.state || !DW.state.now || !DW.nowMeta) return { playing: false };
   const m = DW.nowMeta, dk = DW.deck || {}, rate = dk.rate || 1;
-  const pos = (typeof DW.elapsed === 'number' ? DW.elapsed : 0) * rate;
-  const out = { playing: true, name: m.name, bpm: m.bpm, tempo: +(m.bpm * rate).toFixed(2),
+  // A scheduled deck has a file cue before the first sample. TV waits for sounding.
+  if (DW.state.ctx && DW.state.ctx !== 'running')
+    return { playing: false };
+  const pos = typeof dk.sourceTime === 'number' ? dk.sourceTime
+    : typeof dk.entry === 'number' ? dk.entry
+    : (typeof DW.elapsed === 'number' ? DW.elapsed : 0) * rate;
+  const out = { playing: true, sounding: dk.sourceTime !== null, name: m.name, bpm: m.bpm, tempo: +(m.bpm * rate).toFixed(2),
                 rate, straight: !!m._unlocked, energy: m.energy != null ? m.energy : null,
                 camelot: m.camelot || null, pos: +pos.toFixed(3), dur: m.dur || null };
   /* read from the deck, never derived here: this module translates, it does

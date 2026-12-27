@@ -5062,3 +5062,10 @@ inside `blendNow()` and `blendBack()`.
   reduced motion, and kept the audio context running. Checked consent
   and exit at widths 320, 390, 667 and 1366. The browser was muted.
   This does not establish performance on another GPU or physical phone.
+
+**Listening Room · 0.9.4 (2026-12-27)**
+
+- RUN IT BACK starring Astra Bell opens on request. The original upload stays in the embedded player. The 241.96-second recording supplies 6,049 display frames at 25 Hz. BY NAME follows by choice.
+- The source clock accounts for skipped intros and abutting rate ramps. Mix lanes can open a silent second window and rehearse either fade on desktop. Optional level trims affect only the rehearsal.
+- [MEASURED] 1,633 checks passed across 20 suites on the production branch with these changes. The Citywalk check read the local exclusion list outside the release. In muted Chrome both previews finished without moving the paused set. The second window followed both decks on resume and cleared on stop. Simulated player messages exercised the feature, link selection, meter clock and next button at desktop and phone widths. No live listening or physical phone test.
+- The two earlier players remain accessible under versions/.

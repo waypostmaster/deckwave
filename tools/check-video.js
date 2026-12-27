@@ -109,6 +109,8 @@ const planChecks = v => {
   if (!v) return false;
   const c = (f) => call(f, null);
   /* a new track loads at the deck's position and seeks nothing */
+  const pending = c(() => v.plan(null,{...P(NAME,12.5),sounding:false},800));
+  if (!pending || pending.load || pending.state.playing || pending.cmds.length) return false;
   const a = c(() => v.plan(null, P(NAME, 12.5), 1000));
   if (!a || !a.load || a.load.id !== 'abcdefghijk' || a.load.start !== 12.5 || a.cmds.length !== 0) return false;
   /* 0.4 s later the deck is at 12.9: no drift, no seek */

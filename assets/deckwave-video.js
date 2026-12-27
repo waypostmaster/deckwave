@@ -110,7 +110,7 @@ function embedUrl(id, origin, controls) {
 function plan(st, p, nowMs) {
   const s = Object.assign({ id: null, playing: false, lastSeekMs: -1e12, videoAt: null, vRate: 1 }, st || {});
   const cmds = [];
-  if (!p || p.playing !== true) {
+  if (!p || p.playing !== true || p.sounding === false) {
     if (s.playing) cmds.push(['pauseVideo']);
     /* the clock we keep for the video stops with it */
     if (s.playing && s.videoAt) s.videoAt = { t: s.videoAt.t + (nowMs - s.videoAt.atMs) / 1000 * s.vRate, atMs: nowMs, held: true };
@@ -128,7 +128,12 @@ function plan(st, p, nowMs) {
     s.id = id; s.playing = true; s.lastSeekMs = nowMs; s.videoAt = { t: pos, atMs: nowMs }; s.vRate = 1; s.vState = null; s.lastKickMs = null;
     return { state: s, cmds: [], load: { id, start: pos }, note: 'new track: video loaded at the deck\'s position', drift: 0 };
   }
-  if (!s.playing) { cmds.push(['playVideo']); s.playing = true; if (s.videoAt && s.videoAt.held) s.videoAt = { t: s.videoAt.t, atMs: nowMs }; }
+  if (!s.playing) {
+    // Rejoin from source time even if the tab slept through a restart of the same recording.
+    cmds.push(['seekTo', +pos.toFixed(2), true], ['setPlaybackRate', 1], ['playVideo']);
+    s.playing = true; s.lastSeekMs = nowMs; s.vRate = 1; s.vState = null;
+    s.videoAt = { t: pos, atMs: nowMs };
+  }
   /* THE PLAYER'S OWN STATE (2026-12-11; keeper: "This one video seems to be significantly out of sync"). The player
      says when it is playing (1), paused (2), buffering (3), ended (0), not started (-1) or cued (5). Until now that
      was read and thrown away, so a video that had stalled or been paused (a click on the picture pauses it) was
@@ -237,7 +242,11 @@ function loadWords(id) {
 const send = (func, args) => { if (frame && frame.contentWindow) frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), HOST); };
 const deckPulse = () => {
   if (last.fed) return last.fed;                         /* the test seam: _dev.feed() */
-  try { const w = deckWin || (deckFrame && deckFrame.contentWindow); const e = w && w.DWEVENTS; return e ? e.pulse() : null; }
+  try {
+    const w = deckWin || (deckFrame && deckFrame.contentWindow), e = w && w.DWEVENTS;
+    const p = e ? e.pulse() : null;
+    return p && p.sounding !== false ? p : null;
+  }
   catch (e) { return null; }
 };
 function loadPlayer(id, start) {

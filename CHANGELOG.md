@@ -4,6 +4,13 @@ Versions are recorded here and in the package filename. Earlier packages from
 the 2026-08-17 session were overwritten in place and no longer exist — this
 file begins the lineage that will be preserved.
 
+## 0.9.4 · Listening Room · 2026-12-27
+
+- Watch [RUN IT BACK](https://deckwave.fm/?v=-s0eMpGovOE) starring Astra Bell with synchronized instruments. BY NAME is next on request.
+- Open a silent second screen from Mix lanes. Compare two fades blind on desktop and optionally match their levels without changing the live mix.
+- Keep the source clock aligned across skipped intros, adjacent tempo ramps, pauses and video rejoins.
+- [Play 0.9.3 or 0.9.2](https://deckwave.fm/versions/).
+
 ## 0.9.3 · Llama · 2026-12-20
 
 - Open **Llama** to run a visualizer in the deck. It follows the playing audio or a connected input. Use Next, hold a look or expand it to full screen.

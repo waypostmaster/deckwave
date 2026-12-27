@@ -952,6 +952,12 @@ const Player = (() => {
   /* the last node before the speakers, and the optional MediaStream tap —
      see outputStream() */
   let comp = null, msDest = null, viaStream = false;
+  let audition = null;
+  function endAudition() {
+    const old = audition;
+    audition = null;
+    if (old) old.close();
+  }
   /* ── WHICH OUTPUT DEVICE (keeper, 2026-10-07) ─────────────────────────
      SteelSeries Sonar (and Windows' own per-app routing) sorts audio by
      PROCESS, and every Chrome tab is chrome.exe — so with Google Meet in
@@ -1426,12 +1432,14 @@ const Player = (() => {
          the past part of the clock map when a future blend is replaced. */
       changeRate(to, seconds, at) {
         const t = Math.max(0, at - d.startedAt), from = d.rateAt(t);
-        const points = d.ratePoints(), next = points.find(p => p.t > t);
-        d.curve = points.filter(p => p.t < t).concat({ t, v: from, linear: !!(next && next.linear) });
+        // A new ramp can start exactly on the previous one's end point.
+        // Preserve the ramp arriving there, both in the integral and after cancel.
+        const points = d.ratePoints(), arriving = points.find(p => p.t >= t);
+        d.curve = points.filter(p => p.t < t).concat({ t, v: from, linear: !!arriving?.linear });
         if (seconds > 0) d.curve.push({ t: t + seconds, v: to, linear: true });
         for (const p of [src.playbackRate, st.parameters.get('playbackRate')]) {
           p.cancelScheduledValues(at);
-          if (next && next.linear) p.linearRampToValueAtTime(from, at);
+          if (arriving?.linear) p.linearRampToValueAtTime(from, at);
           else p.setValueAtTime(from, at);
           if (seconds > 0) p.linearRampToValueAtTime(to, at + seconds);
         }
@@ -1495,6 +1503,7 @@ const Player = (() => {
      anything that wants to change what comes next has to undo that first —
      otherwise the old choice is still wired up and will play. */
   function cancelPending() {
+    endAudition();
     gen++;                                   /* any chain() still awaiting a decode is now stale */
     if (!ctx) return;
     clearTimeout(chainTimer);
@@ -2118,25 +2127,86 @@ const Player = (() => {
       gain: d.g.gain.value, beats, values, rms };
   }
 
+  // Preserve deck identity across the early handover, even for two copies of one title.
+  const roomIds = new WeakMap();
+  let roomId = 0;
+  function pairAt(now) {
+    if (handed && now < handed.at + handed.xfade) {
+      for (const src of live) {
+        const d = fading.get(src);
+        if (d && d.handed === handed) return [d,A,idx-1];
+      }
+    }
+    return [A,B,idx];
+  }
+  function roomRow(d,now) {
+    if (!roomIds.has(d)) roomIds.set(d,++roomId);
+    const t = Math.max(0,now-d.startedAt), pos = d.entry+d.pos(t);
+    const m = d.track.meta, beats = m._unlocked ? [] : m.beats || [];
+    let lo = 0, hi = beats.length;
+    while (lo < hi) {
+      const i = (lo+hi) >>> 1;
+      if (beats[i] <= pos) lo = i+1; else hi = i;
+    }
+    const span = beats[lo]-beats[lo-1];
+    return { id:roomIds.get(d), name:m.name, rate:d.rateAt(t), pos, started:now>=d.startedAt,
+      beat:lo && now>=d.startedAt ? lo-1 : null,
+      phase:span>0 && now>=d.startedAt ? (pos-beats[lo-1])/span : null };
+  }
+  function availablePair() {
+    return A && B && ctx && ctx.state === 'suspended' && A.outAt != null &&
+      ctx.currentTime < A.outAt && !(handed && ctx.currentTime < handed.at+handed.xfade);
+  }
   return {
+    roomFrame() {
+      if (!A || !ctx) return null;
+      const running = ctx.state === 'running', current = ctx.currentTime;
+      const stamp = running && ctx.getOutputTimestamp?.();
+      const timed = stamp && stamp.contextTime>0 && stamp.performanceTime>0 && stamp.contextTime<=current;
+      const now = timed ? stamp.contextTime : current;
+      const [a,b,index] = pairAt(now);
+      return { clock:'programme', running, muted:volume===0, revision:gen, index, now,
+        timing:timed?'output':'context', lag:timed ? current-now : null,
+        first:roomRow(a,now), second:b ? roomRow(b,now) : null,
+        blend:a.outAt == null ? null : (now-a.outAt)/a.fade };
+    },
+    fadeKey() {
+      if (!A || !B) return '';
+      const key = d => [d.startedAt,d.entry,d.ratePoints()];
+      return JSON.stringify([gen,idx,key(A),key(B),A.outAt,A.fade,A.bassAt]);
+    },
+    async measureFade() {
+      if (!availablePair() || audition) throw Error('Pause before a blend to measure both tracks.');
+      const a=A,b=B, still=()=>a===A && b===B && availablePair() && !audition;
+      const pair = [];
+      for (const d of [a,b]) pair.push(await window.DWDJ.measure(d.src.buffer,still));
+      if (!still()) throw Error('Set changed. Measure again.');
+      return window.DWDJ.balance(pair);
+    },
+    // The rehearsal has its own clock. Never resume, seek or drive the programme from it.
+    async auditionFade(curve='scheduled',match=false) {
+      if (audition) { endAudition(); return; }
+      if (!availablePair() || viaStream || !stretch.held)
+        throw Error('Pause before a scheduled blend on local speakers with the standard worklet.');
+      const a = A, b = B;
+      const cue = audition = window.DWDJ.listen(AC, ctx, a, b, volume, STRETCH_MODULE, stretch.name,curve,match);
+      try { return await cue.done; }
+      finally { if (audition === cue) endAudition(); }
+    },
+    get auditioning() { return !!audition; },
+    endAudition,
     /* Return numbers and names only. No AudioBuffer, graph, or function
        closing over a deck escapes to the display. */
     mixLanes(columns, seconds, inspect) {
       if (!A || !ctx) return null;
       const now = ctx.currentTime;
-      let a = A, b = B, index = idx;
-      if (handed && now < handed.at + handed.xfade) {
-        for (const src of live) {
-          const d = fading.get(src);
-          if (d && d.handed === handed) { a = d; b = A; index--; break; }
-        }
-      }
+      const [a,b,index] = pairAt(now);
       const preview = !!inspect && a.outAt != null;
       const span = preview ? a.fade * 1.5 : Math.min(120, Math.max(1, +seconds || 24));
       const from = (preview ? a.outAt + a.fade / 2 : now) - span / 2;
       const n = Math.min(4096, Math.max(1, columns | 0));
       const budget = { left: 800000 };
-      return { now, from, to: from + span, preview, index,
+      return { now, from, to: from + span, preview, index, rehearsal:audition?.cursor() ?? null,
         first: laneRow(a, from, from + span, n, budget),
         second: b ? laneRow(b, from, from + span, n, budget) : null,
         /* Separate, explicitly labelled entry detail while B is off-screen. */
@@ -2146,6 +2216,7 @@ const Player = (() => {
     /* Let the pick-and-play gesture unlock Web Audio before a long scan.
        play() still owns the error path and can retry a failed boot. */
     prime() {
+      endAudition();
       boot().catch(() => {});
       if (ctx?.state === 'suspended') ctx.resume().catch(() => {});
     },
@@ -2195,6 +2266,7 @@ const Player = (() => {
     },
     /* stops EVERYTHING, including sources scheduled for a future time */
     stop() {
+      endAudition();
       gen++;                                 /* see cancelPending — in-flight plans are void */
       gapsHanded += ((A && A.gaps) || 0) + ((B && B.gaps) || 0);
       clearTimeout(chainTimer);
@@ -2242,6 +2314,7 @@ const Player = (() => {
                active: ctx && typeof ctx.sinkId === 'string' ? ctx.sinkId : null };
     },
     async setOutput(id) {
+      endAudition();
       outputId = id || '';
       if (!sinkOK()) return 'output: this browser cannot choose a device';
       if (!ctx) { outputErr = null; return 'output saved · applies when playback starts'; }
@@ -2255,6 +2328,7 @@ const Player = (() => {
     kill() { this.stop(); if (ctx) { try { ctx.close(); } catch (e) {} }
       ctx = null; booted = false; booting = null; return 'context closed'; },
     pause() { if (!ctx) return 'not started';
+      endAudition();
       if (ctx.state === 'running') { ctx.suspend(); return 'paused'; }
       ctx.resume(); return 'resumed'; },
     /* ── leaving a track early, without cutting ──────────────────────────
@@ -2456,6 +2530,7 @@ const Player = (() => {
        block at the top of the Player — with the downbeat and the xfade as
        the fallback when either track has no usable phrase. */
     async skip(opts) {
+      endAudition();
       opts = opts || {};
       if (idx + 1 >= order.length) return 'end';
       if (!A || !ctx || opts.cut) return this.play(order, idx + 1);
@@ -2580,6 +2655,9 @@ const Player = (() => {
                settling: !!A.ramp && el < A.ramp.S,
                settleLeft: A.ramp ? Math.max(0, A.ramp.S - el) : 0,
                dwell: m._dwell || null, stepping: !!m._stepping, elapsed: el,
+               // File time includes skipped intros and the integral of each rate ramp.
+               sourceTime: ctx.currentTime < A.startedAt ? null : A.entry + A.pos(el),
+               entry: A.entry,
                /* WHO BUILT THIS DECK — see makeDeck. 'play' is the first ▶,
                   a jumped-to row or back(); 'chain' is the only path that
                   beatmatches. `matched` is the one question every surface
@@ -2689,6 +2767,7 @@ const Player = (() => {
       v = +v;
       if (!isFinite(v)) return;
       volume = Math.max(0, Math.min(1, v));
+      if (audition) audition.level(volume);
       if (master && ctx) master.gain.setTargetAtTime(volume, ctx.currentTime, .02);
       else if (master) master.gain.value = volume;
     }
@@ -3010,6 +3089,12 @@ return {
   get prevDeck() { return Player.prevDeck; },
   get deck() { return Player.deck; },
   mixLanes(columns, seconds, inspect) { return Player.mixLanes(columns, seconds, inspect); },
+  roomFrame() { return Player.roomFrame(); },
+  fadeKey() { return Player.fadeKey(); },
+  measureFade() { return Player.measureFade(); },
+  auditionFade(curve,match) { return Player.auditionFade(curve,match); },
+  endAudition() { Player.endAudition(); },
+  get auditioning() { return Player.auditioning; },
   get dwellFloor() { return Player.dwellFloor; },
   get settle() { return Player.settle; },
   get quiet() { return Player.quiet; },

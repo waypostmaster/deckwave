@@ -121,7 +121,7 @@ async function checksForClaudia() {
       u?.startsWith('https://www.youtube-nocookie.com/embed/s8Fh_LgNX3A?') &&
       ['autoplay=1','controls=1','playsinline=1','mute=0','enablejsapi=1'].every(s => u.includes(s)) && !v.armed, u);
     ok('the next episode uses a separate explicit selection and rejects unknown episode numbers',
-      !!c.watchUrl?.(1, 'null')?.includes('/XWq-simOvvs?') && c.watchUrl?.(2) === null, {});
+      !!c.watchUrl?.(1, 'null')?.includes('/XWq-simOvvs?') && c.watchUrl?.(2)?.includes('/-s0eMpGovOE?') && c.watchUrl?.(3) === null, {});
     const pasted = c.parse('https://youtu.be/A_123456789?si=private');
     ok('a shared address selects exactly one video and leaves other parameters behind',
       c.sharedVideo?.('?v=XWq-simOvvs&list=PL123&autoplay=1')==='XWq-simOvvs' &&
@@ -145,7 +145,10 @@ async function checksForClaudia() {
       embed?.startsWith(v.HOST+'/embed/A_123456789?') && !embed.includes('private') && !v.armed &&
       !c.watchUrl?.('A_123456789?autoplay=0') && !c.watchUrl?.('https://evil.test'),embed);
     ok('remote videos never borrow a house meter file', !c.meterFile?.(pasted) && !!c.meterFile?.('s8Fh_LgNX3A'),{});
-    for (const id of ['s8Fh_LgNX3A','XWq-simOvvs']) {
+    ok('feature offers BY NAME, series still ends and arbitrary embeds never advance',
+      c.following('-s0eMpGovOE')?.id === 's8Fh_LgNX3A' && c.following('s8Fh_LgNX3A')?.id === 'XWq-simOvvs' &&
+      !c.following('XWq-simOvvs') && !c.following(pasted), {});
+    for (const id of ['s8Fh_LgNX3A','XWq-simOvvs','-s0eMpGovOE']) {
       const file = c.meterFile?.(id);
       const data = file && fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8'));
       const bank = data && c.meterBank?.(id,data);

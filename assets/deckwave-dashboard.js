@@ -713,7 +713,7 @@ function mount(hostEl) {
    <div class="bar" part="header"><div class="station"><h1>DECKWAVE.FM</h1>
      <a class="versions" href="https://deckwave.fm/versions/" target="_blank" rel="noopener" title="Open earlier versions of Deckwave in a new tab">Versions ↗</a>
      <button type="button" id="cToggle" aria-expanded="false" aria-controls="cRoom"><i></i><span>Open</span> The Claudia Update</button></div>
-     <button type="button" id="cWatch" aria-expanded="false" aria-controls="cCinema">▶ Watch BY NAME<small>YouTube · sound on</small></button>
+     <button type="button" id="cWatch" aria-expanded="false" aria-controls="cCinema">▶ Watch RUN IT BACK<small>YouTube · sound on</small></button>
      ${[['track','kPos'],['tempo','kBpm'],['key','kKey'],['stretch','kStr'],
         ['bass hits','kHit'],['register','kReg']]
         .map(([l,i]) => `<div class="kv"><u>${l}</u><b id="${i}">-</b></div>`).join('')}

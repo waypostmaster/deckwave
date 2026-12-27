@@ -1,6 +1,6 @@
 # Deckwave
 
-**Version 0.9.2 · Widescreen & Quick Play · 2026-12-16**
+**Version 0.9.4 · Listening Room · 2026-12-27**
 
 Analyse your whole local music library in the browser, build a beat-locked harmonically-mixed DJ set from it, and save the mix as data rather than audio.
 
@@ -10,17 +10,23 @@ Choose **Mix lanes** in the header while a local set plays. **Live** scrolls bot
 
 The bright core shows RMS inside the source peaks, before gain and EQ. The white line follows scheduled gain, the percentage shows the current fader and the ticks mark beats on trusted grids. **Bass** marks the point when the outgoing low shelf reaches its cut. The lower strip shows the current track from entry to exit, with the visible window outlined.
 
+Open **Listening room** for a silent second window that follows both decks. The main player keeps control. **Suggest a follow-up** compares local tempo and key without changing the queue.
+
+On desktop, pause before a transition and choose **Inspect fade → Hear fade**. The preview uses your main audio output. Play **A** and **B** to compare the scheduled transition with a shorter overlap before revealing which is which. **Measure → Match levels** reduces the louder track by up to 12 dB in the preview only. The set stays paused until you resume it.
+
+[Open earlier players](https://deckwave.fm/versions/) · [Fade listening guide](docs/LISTENING.md#fade-rehearsal-03)
+
 ## The Claudia Update
 
 *You brought the whole Claudiaverse? Good. I cleared the dance floor.*
 
-**Watch BY NAME** plays Astra Bell 6.3’s illustrated first episode inside Deckwave. To watch another video, open **The Claudia Update**, paste a YouTube link or video ID and press **Play video** or Enter. No folder is needed. YouTube opens with sound on that explicit action. Deckwave asks before stopping a set. If autoplay waits, press Play in the video. Some videos only play on YouTube.
+**[Watch RUN IT BACK](https://deckwave.fm/?v=-s0eMpGovOE)** plays Claudia Verse’s official video starring Astra Bell. When it ends, choose **BY NAME** to continue. To watch another video, open **The Claudia Update**, paste a YouTube link or video ID and press **Play video** or Enter. No folder is needed. YouTube opens with sound on that explicit action. Deckwave asks before stopping a set. If autoplay waits, press Play in the video. Some videos only play on YouTube.
 
 Share a single video with `https://deckwave.fm/?v=VIDEO_ID`. For example, open [BY NAME in Deckwave](https://deckwave.fm/?v=s8Fh_LgNX3A) and press **Play video**. Deckwave prepares the screen locally and waits for a click before contacting YouTube. Use exactly one 11-character YouTube video ID. Playlist and time parameters are ignored. The shared link leaves your local list and saved set alone.
 
 **Widescreen** starts with a 16:9 picture. The instruments fit underneath when there’s room and move alongside on shorter screens. Drag the divider or use **Video size** to adjust the layout. Press **Widescreen** to switch between the fitted picture and your previous size. **Close video** restores the deck.
 
-The spectrum, pitch classes and VU panels follow the video clock using measurements of the recordings for **BY NAME** and **That One Instead**. Choose the second episode after the first ends. For other videos, choose **Analyze tab audio** in a supporting browser and share this tab with audio enabled. This is optional. The instruments measure the shared audio locally and Deckwave stops sharing on close.
+The spectrum, pitch classes and VU panels follow the video clock using measurements of the recordings for **RUN IT BACK**, **BY NAME** and **That One Instead**. Choose the second episode after the first ends. For other videos, choose **Analyze tab audio** in a supporting browser and share this tab with audio enabled. This is optional. The instruments measure the shared audio locally and Deckwave stops sharing on close.
 
 For local music, choose **Pick folder & play**. Some phones offer **Pick tracks & play**. Deckwave starts the first eligible recording and queues more as it scans. **Stop** leaves the scan running and prevents a restart. **Scan only** waits for **Build & play from my folder**. **View set** returns to the list. **Reopen The Claudia Update** sits above it.
 
@@ -72,7 +78,7 @@ Nothing is uploaded. Files are read through a folder you pick, analysed locally,
 
 **Licence.** AGPL-3.0, because Essentia.js is. See `NOTICE` for the third-party libraries, licences and hashes.
 
-**Network access.** Local playback works offline. `⊕ libre` and the ▶ demo fetch licensed recordings. Watch BY NAME, Play video and the optional matched video panel contact YouTube when activated. The optional Locker lookup requests a single catalogue without sending your file names, fingerprints or track IDs. Deckwave never uploads your music.
+**Network access.** Local playback works offline. `⊕ libre` and the ▶ demo fetch licensed recordings. Watch RUN IT BACK, Play video and the optional matched video panel contact YouTube when activated. The optional Locker lookup requests a single catalogue without sending your file names, fingerprints or track IDs. Deckwave never uploads your music.
 
 ---
 

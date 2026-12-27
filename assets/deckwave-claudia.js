@@ -4,13 +4,19 @@
 window.DWCLAUDIA = (function () {
 'use strict';
 
+const feature = { id:'-s0eMpGovOE', title:'RUN IT BACK', credit:'Claudia Verse · starring Astra Bell' };
 const episodes = [
   { id:'s8Fh_LgNX3A', title:'S1E1 · BY NAME', credit:'Astra Bell 6.3' },
-  { id:'XWq-simOvvs', title:'S2E2 · That One Instead', credit:'Citywalker' }
+  { id:'XWq-simOvvs', title:'S2E2 · That One Instead', credit:'Citywalker' },
+  feature
 ];
+function following(id) {
+  if (id === feature.id) return episodes[0];
+  return id === episodes[0].id ? episodes[1] : null;
+}
 function watchUrl(index, origin) {
   const id = typeof index === 'string' ? index : episodes[index]?.id;
-  if (!(typeof index === 'string' || index === 0 || index === 1) || !window.DWVIDEO.watchUrl(id)) return null;
+  if (!(typeof index === 'string' || Number.isInteger(index) && index >= 0 && index < episodes.length) || !window.DWVIDEO.watchUrl(id)) return null;
   const site = origin && origin !== 'null' ? '&origin=' + encodeURIComponent(origin) : '';
   return window.DWVIDEO.HOST + '/embed/' + id
     + '?enablejsapi=1&autoplay=1&mute=0&playsinline=1&controls=1&rel=0' + site;
@@ -301,7 +307,9 @@ function screening(dash, disabled, featured) {
     if (!state || state === clock.state) return;
     clock.state = state;
     if (state === 'playing' && stamp == null) { clock.at = now; listen(); }
-    next.hidden = state !== 'ended' || id !== episodes[0].id;
+    const after = following(id);
+    next.hidden = state !== 'ended' || !after;
+    if (after) setText(next, '▶ ' + after.title);
     series.hidden = state !== 'ended' || !meterFile(id);
     setText(note, { ended:'End of video', paused:'Paused', buffering:'Buffering…',
       error:'Unavailable here. Try opening on YouTube.', blocked:'Press play in the video for sound.', playing:'Playing on YouTube' }[state]);
@@ -393,10 +401,14 @@ function screening(dash, disabled, featured) {
     for (const plot of plots) plot.paint(window.DWPANELS.get(plot.id).draw,T,sample || {});
   }
   $('cExit').onclick = stop;
-  next.onclick = () => { if (frame && !next.hidden && id === episodes[0].id) { release(); play(episodes[1].id); } };
-  if (featured !== episodes[0].id) {
-    watch.firstChild.textContent = '▶ Watch video';
-    watch.querySelector('small').textContent = featured + ' · sound on';
+  next.onclick = () => {
+    const after = following(id);
+    if (frame && !next.hidden && after) { release(); play(after.id); }
+  };
+  if (featured !== feature.id) {
+    const ep = episodes.find(x => x.id === featured);
+    watch.firstChild.textContent = '▶ Watch ' + (ep?.title || 'video');
+    watch.querySelector('small').textContent = (ep ? 'YouTube' : featured) + ' · sound on';
   }
   watch.onclick = () => start(featured);
   return { get open() { return !!frame || !!queued; }, stop, start, draw };
@@ -934,7 +946,7 @@ function mount(dash, scan, keepDupes) {
   const listening = () => !!window.DWLISTEN?.active;
   const watchDisabled = () => busy || dash.starting || listening() || (scan.disabled && !dw.nowMeta);
   const shared = sharedVideo(location.search);
-  const featured = shared || episodes[0].id;
+  const featured = shared || feature.id;
   const cinema = screening(dash, watchDisabled, featured);
   const advanced = $('cLinks'), url = $('cInput'), problem = $('cProblem');
   const matching = () => advanced.open && links.useList;
@@ -1027,7 +1039,7 @@ function mount(dash, scan, keepDupes) {
     $('cErase').disabled = !url.value;
     $('cPlay').title = listening() ? 'Stop external input first' : 'Play with YouTube sound';
     $('cWatch').title = listening() ? 'Stop external input first' : watchDisabled()
-      ? 'Waiting for the deck' : 'Play ' + (featured === episodes[0].id ? 'BY NAME' : featured) + ' with YouTube sound';
+      ? 'Waiting for the deck' : 'Play ' + (episodes.find(ep => ep.id === featured)?.title || featured) + ' with YouTube sound';
     const active = !!dw.nowMeta, pasted = matching();
     starting = dash.starting;
     const pending = starting || busy || scan.disabled;
@@ -1047,7 +1059,7 @@ function mount(dash, scan, keepDupes) {
     const picture = ghost.state();
     lastArmed = window.DWVIDEO.armed; lastGhost = picture.name;
     $('cPrivacy').textContent = (lastArmed ? 'YouTube is enabled in the video panel. '
-      : video.checked ? 'The muted panel waits for “Show the video”. Watch BY NAME plays separately with YouTube sound. ' : '')
+      : video.checked ? 'The muted panel waits for “Show the video”. Watch plays separately with YouTube sound. ' : '')
       + (meter.checked ? (picture.on ? 'Meter · ' + picture.name : 'Use your own picture in Settings → Look.') : '');
     go.textContent = active ? 'Show panels for this set'
       : dash.prepared ? 'Play prepared set'
@@ -1206,6 +1218,6 @@ function mount(dash, scan, keepDupes) {
   return { open, close, update, scanning, openShared };
 }
 
-return { sharedVideo, cueVideo, meterBank, meterFile, position, videoLayout, videoDrag, linkedVideo, parse, match, credit, taggedArtist, onset, entry, mount, watchUrl, watchGate, watchEvent,
+return { following, sharedVideo, cueVideo, meterBank, meterFile, position, videoLayout, videoDrag, linkedVideo, parse, match, credit, taggedArtist, onset, entry, mount, watchUrl, watchGate, watchEvent,
   quickOrder, quickSession, lockerIndex, lockerRecord };
 })();

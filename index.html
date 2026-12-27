@@ -62,6 +62,7 @@
 <script src="assets/deckwave-llama.js"></script>
 <script src="assets/deckwave-events.js"></script>
 <script src="assets/deckwave-render.js"></script>
+<script src="assets/deckwave-dj.js"></script>
 <script src="assets/deckwave-lanes.js"></script>
 <script src="assets/deckwave-dashboard.js"></script>
 <!-- patches load last: each replaces or adds one thing.
@@ -97,7 +98,7 @@
      The rendering library itself stays out of the boot gate. */
   const need = ['DW','DWPHRASE','DWFLAC','DWSCORE','DWLISTEN','DWPANELS','DWMSG','DWCACHE',
                 'DWLIBRE','DWPHONE','DWNAV','DWNOWPLAYING','DWSPRITES','DWLOOP','DWPOPOUT','DWLLAMA',
-                'DWEVENTS','DWRENDER','DWLANES','DWDASH','DWVIDEO','DWTAGS','DWCLAUDIA'];
+                'DWEVENTS','DWRENDER','DWDJ','DWLANES','DWDASH','DWVIDEO','DWTAGS','DWCLAUDIA'];
   const missing = need.filter(k => typeof window[k] === 'undefined');
   if (missing.length) {
     boot.innerHTML = '<b>DECKWAVE</b>failed to load: ' + missing.join(', ') +

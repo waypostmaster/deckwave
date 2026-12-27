@@ -1,5 +1,57 @@
 # Deckwave — Feature Roadmap
 
+## Listening room 03 · 2026-12-27 · 0.9.4
+
+One player owns the music. A listener can follow the handoff on another
+screen. The DJ can compare two ways through it without advancing the set.
+Both views use the same source positions, including any skipped intro.
+
+| Order | Available locally | Next acceptance test | Rough remaining effort |
+| --- | --- | --- | --- |
+| 1 · Clock and room | Mix lanes → Listening room opens a silent window. Two records follow the host's file seconds, beat indices and rates through the overlap. | Compare through pause, skip, background and return on a physical second display. Then test two clients with independent clocks, delayed messages and reconnects. | 1–2 days for the display trial, 1–2 weeks for an opt-in network prototype |
+| 2 · Hear Fade | Inspect fade → pause → Hear fade for the baseline. Play A and B in random assignment, then Reveal. One keeps the programmed envelope. The other fits an equal-power exchange into the middle 64% of the same window. Both keep the bass swap and rate curves. | Listen blind at the bass marker. A double attack in both versions calls for checking the grid and source cuts. Check the output level across the overlap before drawing preference conclusions. | One listening session, then 1–2 days for recording a choice and reason with the exact pair |
+| 3 · Loudness | Measure reads both full decoded files. Match levels is off by default. It attenuates the louder side by up to 12 dB in the preview only. Changing that option resets the blind test. | Compare with reference material, including dynamic intros, silence, peak-heavy masters and large mismatches. Measure true peaks and compressor behaviour before considering live matching. | 3–5 days for the peak and latency study |
+
+**Room behaviour.** Each guest paint reads current output time where available,
+falling back to context time. The host retains transport. The browser window
+receives no files or controls. The records respond to beat phase. The
+CREATIVE LICENCE fader gets one extra notch at the bass exchange. This is a
+visual joke on its own scale. The track clocks stay literal. A paused set
+stays paused in the room during rehearsal. For a future remote guest require
+explicit admission, per-session deck identities, sequence numbers, both
+rate curves, a monotonic clock exchange, stale-frame rejection and visible
+drift. Keep requests separate from queue reservations and transport.
+
+**Signal limits.** Local mono and stereo at 44.1 or 48 kHz only. K weighting,
+400 ms blocks, 100 ms steps and two gates give a whole-file integrated
+estimate. Sample peaks can miss intersample peaks. Equal input levels cannot
+guarantee equal output through a compressor. The existing relative meter,
+energy weights, master gain and live fader shapes stay as before. No audio
+travels to a separate headphone output. See [listening procedure](LISTENING.md#fade-rehearsal-03).
+
+**[MEASURED] Clock regression.** Two successive ramps meeting at 16 seconds
+dropped 0.480 source seconds on a 1.00 → 1.06 ramp. That is exactly one beat
+at 125 BPM, invisible to a phase-only check. Preserve the arriving linear
+point when cancelling and rebuilding the next automation. The expected
+file advances at 16 and 20 seconds are 16.480 and 20.600 seconds with a
+four-second return to 1.00. A scheduled cue now exposes its entry position
+and `sounding:false` until its first sample. See `tools/check-dj-rehearsal.js`
+and `tools/check-video.js` for controls.
+
+**Design references.** Compare Mixtape's pinned [desktop DSP](https://github.com/iSweat-exe/mixtape/tree/d85aa2e27472fce1d17abd91d0617033edfc1306/crates/audio/src/dsp),
+[web engine](https://github.com/iSweat-exe/mixtape/blob/d85aa2e27472fce1d17abd91d0617033edfc1306/crates/audio/src/engine_web.rs)
+and [session timing](https://github.com/iSweat-exe/mixtape/blob/d85aa2e27472fce1d17abd91d0617033edfc1306/crates/p2p/src/listening/session.rs).
+Keep SoundTouch and our two independent rates. The desktop dip would take
+too much of the beat out of this blend. The local window needs no network
+stack. All new logic is independent browser JavaScript. No imported code,
+services, lyrics, media or extra build step. Reopen the [component inventory](https://github.com/iSweat-exe/mixtape/blob/d85aa2e27472fce1d17abd91d0617033edfc1306/docs/legal/licences-tierces.md),
+notices, corresponding source, provider terms and content permissions before
+any future reuse. See [ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770/en)
+for measurement background. The impossible control is a nod to the visual
+storytelling of [Astra FM – Go Nuts!](https://www.youtube.com/watch?v=Me2uSIB-bzA).
+
+## Earlier planning notes
+
 **v1.4 · 2026-08-19 (evening)** — competitive gap #1 BUILT as `build · phrase match`, unheard (Act 29); D10 added (grids with runs at another spacing, ledger 64). **v1.3 · 2026-08-19** — D1 closed, D6 half-closed, D3 answered with four harnesses, R11's `D` count corrected again (20), and a status line on each debt item touched by the 2026-08-19 review. **v1.2 · 2026-08-17** — R7 added, plus the carried-debt section.
 
 Seven requested features, assessed for what each actually requires, what it unlocks, and where the risk sits. Ordered by dependency rather than by preference — several of these enable each other, and one of them changes what the product fundamentally is.

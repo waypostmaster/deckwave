@@ -1577,3 +1577,22 @@ ones with a discriminating glance or listen, cheapest first:
 What would falsify each is stated inline; what none of them can answer is
 whether any of it was worth doing, which is the same answer LISTENING has
 always given about a fix nobody has heard.
+
+## Fade rehearsal 03
+
+Use a local pair on desktop. Keep the main output at a comfortable level.
+Open **Mix lanes → Listening room** for a silent second screen. Leave it
+open while you pause before the blend and select **Inspect fade**.
+
+1. **Hear fade** plays the scheduled version. Listen for one attack or two
+   at BASS. The white line always shows the scheduled envelope. The preview
+   cursor belongs to the rehearsal. The other screen should stay still.
+2. Play **A** and **B** to completion at the same volume. Pick one before
+   **Reveal**. Listen for a disappearing kick, doubled attack or crowded
+   vocal. A stopped preview does not count as a finished side.
+3. **Measure** both files. Look at the proposed cuts and enable **Match
+   levels** for a fresh randomized comparison. This affects Hear fade as
+   well as A and B. The cap can leave a residual difference above 12 LU.
+4. Resume the main set. Listen across the same point and check the second
+   screen. The rehearsal starts its compressor and worklet cold. Only a
+   real listen can establish whether the live handoff sounds the same.
