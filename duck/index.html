@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#081415">
+<meta name="description" content="Talk through a rough idea with Deckwave Duck. Eight lights respond to your voice. No recording, no sign-in.">
+<title>Deckwave Duck · Desk 09</title>
+<link rel="stylesheet" href="desk.css">
+<script defer src="meter.js"></script>
+<script defer src="desk.js"></script>
+</head>
+<body>
+<header class="wrap">
+<a class="logo" href="https://deckwave.fm/" target="_blank" rel="noreferrer"><svg width="34" height="28" viewBox="0 0 40 26" aria-hidden="true"><path d="M2 13h5l4-10 5 20 5-18 5 14 4-6h8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/></svg>DECKWAVE<span>.FM</span></a>
+<nav aria-label="Resources"><a href="https://claudiaverse.com/books/desk-09/" target="_blank" rel="noreferrer">The book ↗</a><a href="https://github.com/waypostmaster/deckwave-duck" target="_blank" rel="noreferrer">GitHub ↗</a></nav>
+</header>
+<main>
+<section class="wrap booth" aria-label="Talk to the duck">
+<div class="type"><p class="kicker">Talkback &nbsp; / &nbsp; Desk 09</p>
+<h1>DECKWAVE <span>DUCK</span></h1>
+<p class="line">Everybody deserves a ducking second opinion.</p></div>
+<div class="portrait">
+<img src="duck.png" alt="Desk 09, a yellow rubber duck wearing brass headphones at his eight-light console." width="1080" height="1080" fetchpriority="high">
+<button id="bill" aria-label="Toggle mic with the duck’s bill" title="Tap my bill" aria-pressed="false"></button>
+<button id="lamps" title="Bookmark your thought" aria-label="Bookmark your thought"></button>
+</div>
+<div class="controls">
+<p class="directions">Tap his bill and talk through a rough idea. His lights follow your voice.</p>
+<div class="strip"><button id="mic" aria-pressed="false">Start mic</button><button id="jump" title="Bookmark your thought" aria-label="Bookmark your thought"><span id="vu" role="meter" aria-label="Live input" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"></span></button><span id="state" role="status">Mic off</span></div>
+<p id="hint" role="status">Volume only. No recording or transcription.</p>
+<button id="write">Open field notes <span aria-hidden="true">↗</span></button></div>
+</section>
+<div class="wrap rail">
+<a href="https://github.com/waypostmaster/deckwave-duck/releases/latest/download/Deckwave-Duck.html" id="download">
+<span class="icon" aria-hidden="true">↓</span><span><b>Take him home</b><small>Download the offline duck</small></span></a>
+<a href="https://claudiaverse.com/books/desk-09/" id="book" target="_blank" rel="noreferrer">
+<span class="icon" aria-hidden="true">09</span><span><b>Meet the operator</b><small>Read the illustrated field guide ↗</small></span></a>
+<button id="about"><span class="icon" aria-hidden="true">?</span><span><b>Behind the bill</b><small>Privacy, source and local AI</small></span></button>
+</div>
+</main>
+<dialog id="pad" aria-labelledby="padtitle">
+<div class="bar"><b>DESK 09 &nbsp; / &nbsp; FIELD NOTES</b><button class="exit" title="Close notes" aria-label="Close notes">×</button></div>
+<h2 id="padtitle">Tell the duck.</h2>
+<p class="intro">Talk, type, or do both. The mic won’t fill this in.</p>
+<div class="steps"><button data-step="0">01 Expect</button><button data-step="1">02 Observe</button><button data-step="2">03 Test</button></div>
+<label id="prompt" for="notes"></label>
+<textarea id="notes" rows="3" maxlength="4000" autocomplete="off" spellcheck="false" placeholder="Start with one example…"></textarea>
+<div class="actions"><button id="copy">Copy notes</button><button id="next">Next prompt →</button></div>
+<div class="memory"><label for="resume">I was about to…</label><input id="resume" spellcheck="false" autocomplete="off" maxlength="300" placeholder="Leave yourself a way back"><span id="saved">Only this line stays in this browser after reload.</span></div>
+<span id="notice" role="status"></span>
+<div class="actions"><button id="clear">Clear desk</button><button id="stopInside" hidden>Stop mic</button></div></dialog>
+<dialog id="info" aria-labelledby="title">
+<div class="bar"><b>DESK 09 &nbsp; / &nbsp; OPERATOR'S GUIDE</b><button class="exit" title="Close guide" aria-label="Close guide">×</button></div>
+<h2 id="title">Behind the bill</h2>
+<p><strong>Talking.</strong> Tap the bill or Start mic, then allow microphone access. Tap again to stop. Switching tabs also stops the mic. Volume drives eight lights right here in your browser. This page doesn’t record, transcribe or send your voice.</p>
+<p><strong>Thinking.</strong> As you pause, the lamps fade to one. Tap the lights to bookmark your next step. The bookmark stays in this browser until you clear it. Your three notes disappear on reload. Copy notes puts both on the clipboard.</p>
+<p><strong>Want an answer?</strong> This duck listens in silence. The <a href="https://github.com/waypostmaster/deckwave-duck#optional-local-answers" target="_blank" rel="noreferrer">optional local companion</a> lets you choose an installed Ollama model and explicitly send a typed question.</p>
+<p><a href="https://github.com/waypostmaster/deckwave/tree/main/duck" target="_blank" rel="noreferrer">Source</a> · <a href="https://github.com/waypostmaster/deckwave-duck/blob/main/LICENSE" target="_blank" rel="noreferrer">AGPL-3.0-only</a> · <a href="https://claudiaverse.com/books/desk-09/Desk-09.pdf" target="_blank" rel="noreferrer">Field guide PDF</a></p></dialog>
+</body>
+</html>
