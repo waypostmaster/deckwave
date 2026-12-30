@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>404 · This track skipped. — Deckwave.fm</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle fill='%23ff784e' cx='16' cy='16' r='16'/%3E%3Ccircle fill='%2312181a' cx='16' cy='16' r='5'/%3E%3C/svg%3E">
+<!--
+Side B, inspired by DevVaradPatil's Lost & Found
+https://github.com/DevVaradPatil/lost-and-found
+Original Deckwave deck and controls. No audio or external assets.
+
+MIT License
+
+Copyright (c) 2026 Lost & Found contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#f5f1e5;--mint:#86e6d3;--orange:#ff8156;--rule:#ffffff30;--mono:"Courier New",monospace}
+body{margin:0;background:radial-gradient(ellipse at 12% 38%,#1e292b,transparent 62%),#101416;color:var(--paper);font:16px Arial,Helvetica,sans-serif;min-height:100vh;min-height:100svh;display:flex;align-items:center}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;font:inherit;color:inherit;border:0;padding:0;background:none}
+:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+[hidden]{display:none!important}
+main{width:min(88%,1180px);margin:auto;padding:clamp(24px,6vh,80px) 0}
+header,.brand,.row,.index,.tools,.speed,.start{display:flex;align-items:center}
+header,.index,.tools{justify-content:space-between}
+header{padding-bottom:20px;border-bottom:1px solid var(--rule)}
+.brand{font-weight:900;letter-spacing:-.05em;font-size:clamp(18px,2vw,24px);gap:10px}
+.brand svg{width:36px;color:var(--mint)}
+.meta,.index,.row b,.duration,.tools,.hint{font:700 13px/1.35 var(--mono);text-transform:uppercase;letter-spacing:.08em}
+.meta,.index,.duration,.hint{color:#b5bfbd}
+.meta span{color:var(--orange)}
+.layout{display:grid;grid-template-columns:1.22fr 1fr;gap:0 7%;margin-top:clamp(32px,7vh,84px);align-items:center}
+.copy{grid-area:1/2;align-self:end}
+.index{justify-content:flex-start;gap:12px;color:var(--mint)}
+.index:before{content:"";width:28px;height:2px;background:currentColor}
+h1{margin:20px 0;font-size:clamp(56px,6.5vw,92px);line-height:.92;letter-spacing:-.049em}
+h1 span{color:var(--orange)}
+p{line-height:1.5;color:#c0cac8;font-size:clamp(17px,1.45vw,21px);max-width:32ch;margin:0}
+nav{grid-area:2/2;align-self:start;margin-top:clamp(24px,4vh,48px);border-top:1px solid var(--rule)}
+.row{gap:clamp(10px,1.25vw,20px);border-bottom:1px solid var(--rule);font-size:clamp(17px,1.6vw,23px);font-weight:700;letter-spacing:-.03em;min-height:clamp(60px,5.5vw,78px)}
+.row b{color:var(--orange);font-size:15px}
+.row i{flex:auto;border-bottom:2px dotted #ffffff38}
+.row svg{width:19px;color:var(--mint);transition:transform .18s}
+.row:hover,.row:focus-visible{color:var(--mint)}
+.row:is(:hover,:focus-visible) svg{transform:translateX(4px)}
+.deck{grid-area:1/1/3/2;align-self:center;position:relative;user-select:none}
+.machine{position:relative;aspect-ratio:610/546;border-radius:5%}
+.machine>svg,.vinyl svg{display:block;width:100%;height:100%}
+.machine>svg:first-child{filter:drop-shadow(0 20px 18px #0008)}
+.vinyl{position:absolute;left:4.918%;top:5.4945%;width:78.6885%;aspect-ratio:1;border-radius:50%;overflow:hidden;background:
+ radial-gradient(circle,transparent 0 28%,#0008 28.5% 30%,transparent 31% 50%,#0009 50.3% 51%,transparent 51.4% 65%,#0009 65.4% 66%,transparent 66.5%),
+ repeating-radial-gradient(circle,#0001 0,#0005 1px,#fff1 1.5px,#0001 2.25px),
+ conic-gradient(from 36deg,#0a0a0c,#26272b 8%,#101014 14%,#46474d 20%,#24242a 24%,#08090a 32%,#19191e 42%,#090a0c 50%,#28282a 57%,#101013 62%,#53545a 69%,#2d3035 74%,#0a0a0e 82%,#202124 92%,#0a0a0c);
+ box-shadow:inset 0 0 0 2px #09090b,inset 0 0 0 3px #5558,inset 0 0 0 6px #08090c}
+[role=button].vinyl{touch-action:none;cursor:grab}
+[role=button].vinyl:active{cursor:grabbing}
+.arm{position:absolute;inset:0;pointer-events:none}
+#pivot{transform-origin:536px 110px;transition:transform .32s ease-out}
+main:has(.row:nth-child(2):is(:hover,:focus-visible)) #pivot{transform:rotate(8deg)}
+main:has(.row:nth-child(3):is(:hover,:focus-visible)) #pivot{transform:rotate(16deg)}
+.tools{position:relative;margin-top:20px;gap:8px;color:#dce2df}
+.start,.speed button{border:1px solid #ffffff45;min-height:44px;border-radius:6px;font-weight:bold;letter-spacing:.04em;padding:0 14px;justify-content:center}
+.start{gap:9px;min-width:90px}
+.start svg{width:11px;fill:var(--mint)}
+.speed{gap:6px}
+.speed span{margin-right:6px;color:#b5bfbd}
+.speed button{min-width:48px}
+.speed [aria-pressed=true]{background:var(--mint);border-color:transparent;color:#101719}
+.tools button:hover{border-color:var(--mint)}
+.hint{text-align:center;letter-spacing:0;text-transform:none;font-weight:400}
+@media(max-width:1060px){.layout{gap:0 5%}.hint{max-width:13ch}.row{gap:10px}.tools{font-size:12px}.start,.speed button{padding:0 9px}}
+@media(max-width:830px){
+ main{width:min(89%,520px);padding:20px 0}header{padding-bottom:16px}
+ .layout{display:flex;flex-direction:column;gap:0;margin-top:20px}
+ .copy,nav{width:100%}h1{font-size:clamp(48px,12.5vw,68px);margin:10px 0;line-height:.98}h1 br{display:none}
+ p{font-size:16px;max-width:40ch}.deck{width:min(95%,400px);margin-top:24px}
+ .row{min-height:54px}.tools{margin-top:12px}.meta{font-size:11px;letter-spacing:.025em}.brand svg{width:29px}
+ nav{margin-top:20px}.duration{font-size:12px}.index{font-size:12px}
+}
+@media(max-width:1060px){.hint span{display:block;font-size:0}.hint span::after{content:"Silent";font-size:12px}}
+@media(max-width:420px){.deck{width:95%;margin-top:16px}.speed span{display:none}.hint{font-size:12px;max-width:13ch}.row{gap:8px;font-size:16px}.row b{font-size:13px}.row svg{width:16px}}
+@media(max-width:359px){.row{gap:6px;font-size:15px}.row i{border:0}.deck{width:100%}.speed{gap:3px}.speed button{min-width:44px}.start{min-width:72px}.tools{gap:4px}.brand{gap:5px}.meta{font-size:10px}}
+@media(prefers-reduced-motion:reduce){#pivot,.row svg{transition:none}.row:is(:hover,:focus-visible) svg{transform:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <a class="brand" href="https://deckwave.fm/" aria-label="Deckwave.fm home"><svg viewBox="0 0 38 26" aria-hidden="true"><path d="M2 9v8m6-13v18M14 0v26M20 7v12M26 3v20M32 6v14M38 10v6" stroke="currentColor" stroke-width="3"/></svg>DECKWAVE.FM</a>
+ <div class="meta">Side B &nbsp;/&nbsp; <span>Error 404</span></div>
+</header>
+<div class="layout">
+ <div class="copy">
+  <div class="index">Track not found</div>
+  <h1>This track <br>skipped<span>.</span></h1>
+  <p>The link you followed is missing. Pick up the needle anywhere below.</p>
+ </div>
+ <nav aria-label="Side B track list">
+ <a class="row" href="https://deckwave.fm/"><b>B1</b>Open Deckwave<i></i><span class="duration" aria-hidden="true">4:04</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 10h15m-7-7 7 7-7 7" stroke="currentColor" fill="none" stroke-width="2"/></svg></a>
+ <a class="row" href="https://deckwave.fm/duck/"><b>B2</b>Talk to the Duck<i></i><span class="duration" aria-hidden="true">4:04</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 10h15m-7-7 7 7-7 7" stroke="currentColor" fill="none" stroke-width="2"/></svg></a>
+ <a class="row" href="https://claudiaverse.com/tv/"><b>B3</b>Watch ClaudiaVerse TV<i></i><span class="duration" aria-hidden="true">4:04</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 10h15m-7-7 7 7-7 7" stroke="currentColor" fill="none" stroke-width="2"/></svg></a>
+ </nav>
+ <div class="deck">
+  <div class="machine">
+   <svg viewBox="0 0 610 546" aria-hidden="true">
+    <defs>
+     <linearGradient id="plate" x2=".65" y2="1"><stop stop-color="#596063"/><stop offset=".5" stop-color="#363b40"/><stop offset="1" stop-color="#24292c"/></linearGradient>
+     <linearGradient id="chrome" x2=".9" y2=".22"><stop stop-color="#626265"/><stop offset=".23" stop-color="#f1ede0"/><stop offset=".5" stop-color="#74777c"/><stop offset=".74" stop-color="#dad9cf"/><stop offset="1" stop-color="#888b8c"/></linearGradient>
+     <g id="screw"><circle r="6" fill="#15181b" stroke="#ffffff35"/><path d="M-3-2 3 2" stroke="#777b7a" stroke-width="1.5"/></g>
+    </defs>
+    <rect x="2" y="9" width="606" height="535" rx="25" fill="#090c0d" stroke="#383c3d" stroke-width="2"/>
+    <rect x="2" y="2" width="606" height="530" rx="25" fill="url(#plate)" stroke="#85898a" stroke-width="2"/>
+    <use href="#screw" x="25" y="25"/><use href="#screw" x="585" y="25"/><use href="#screw" x="25" y="509"/><use href="#screw" x="585" y="509"/>
+    <g transform="translate(270 270)">
+     <circle r="259" fill="#111417" stroke="#707373" stroke-width="2"/>
+     <circle r="254" fill="#16171a" stroke="url(#chrome)" stroke-width="3"/>
+     <circle r="249" fill="none" stroke="#dedbcc" stroke-width="4" stroke-dasharray="3 5"/>
+     <circle r="244" fill="none" stroke="#bfbdb6" stroke-width="2" stroke-dasharray="2 3"/>
+    </g>
+    <path d="M556 252v174" stroke="#565a5c" stroke-width="10"/><path d="M556 252v174" stroke="#131619" stroke-width="7"/>
+    <path d="M536 254v174" stroke="#c8c8bb" stroke-width="10" stroke-dasharray="1.5 9"/>
+    <rect x="536" y="331" width="40" height="21" rx="3" fill="#111518"/><rect x="536" y="327" width="40" height="18" rx="3" fill="url(#chrome)"/><path d="M536 336h40" stroke="#454549" stroke-width="3"/>
+    <circle cx="556" cy="459" r="8" fill="#191c20"/><circle cx="556" cy="459" r="5" fill="#88efcf"/>
+    <path d="M37 460h50m-50 8h50m-50 8h50" stroke="#ff8955" stroke-width="3"/>
+   </svg>
+   <div class="vinyl">
+    <svg id="disc" viewBox="-240 -240 480 480" aria-hidden="true">
+     <circle r="224" stroke="#ffffff28" stroke-width="2" fill="none"/>
+     <path d="M-143-172A224 224 0 0 1-95-203" stroke="#ffe9c8" stroke-width="3" opacity=".75" fill="none"/>
+     <circle r="104" fill="#18171a" stroke="#444348"/>
+     <circle r="96" fill="#ff804e" stroke="#ffac78" stroke-width="2"/>
+     <circle r="88" fill="none" stroke="#361e18" stroke-width="1.4"/>
+     <path d="M-86 14H86M-82 30H82M-88-7h176" stroke="#241c1a" stroke-width="2"/>
+     <g text-anchor="middle" fill="#251c17" font-family="Arial,sans-serif" font-weight="900">
+      <text y="-61" font-size="12" letter-spacing="1.4">SIDE B</text>
+      <text y="-15" font-size="56" letter-spacing="-3">404</text>
+      <text y="26" font-size="11" letter-spacing="2">DECKWAVE.FM</text>
+      <text y="54" font-size="13">STEREO</text>
+      <path d="M-26 68h52m-18 5H8" stroke="#2a1d18" stroke-width="3"/>
+     </g>
+     <circle r="8" fill="#171513"/><circle r="5.5" fill="url(#chrome)"/>
+    </svg>
+   </div>
+   <svg viewBox="0 0 610 546" class="arm" aria-hidden="true">
+    <defs>
+     <linearGradient id="tube" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2=".4" spreadMethod="reflect" gradientTransform="scale(8)">
+      <stop stop-color="#868989"/><stop offset="1" stop-color="#dddcd5"/>
+     </linearGradient>
+     <path id="pipe" d="M536 113v94q0 24-17 41l-41 41q-13 13-13 34v46"/>
+    </defs>
+    <circle cx="536" cy="110" r="54" fill="#191e21" stroke="#777b7c" stroke-width="2"/>
+    <circle cx="536" cy="110" r="43" stroke="url(#chrome)" stroke-width="5" fill="#303538"/>
+    <g id="pivot">
+     <use href="#pipe" stroke="#0009" stroke-width="19" fill="none" transform="translate(4 9)"/>
+     <use href="#pipe" stroke="#111517" stroke-width="16" fill="none"/>
+     <use href="#pipe" stroke="url(#tube)" stroke-width="12" fill="none"/>
+     <use href="#pipe" stroke="#fff" stroke-width="2.8" opacity=".8" fill="none" transform="translate(-3 -1)"/>
+     <rect x="518" y="25" width="36" height="54" fill="url(#chrome)" rx="4"/>
+     <path d="M518 62h36m-36 7h36" stroke="#121416" stroke-width="4"/>
+     <rect x="510" y="84" width="52" height="54" rx="9" fill="#1b1e22" stroke="#767876"/>
+     <circle cx="536" cy="110" r="19" fill="url(#chrome)"/><circle cx="536" cy="110" r="12" fill="#303136"/>
+     <g transform="translate(465 360) rotate(24)">
+      <rect x="-13" y="-12" width="30" height="59" rx="5" fill="#0009"/>
+      <rect x="-15" y="-17" width="28" height="51" rx="4" fill="#222529" stroke="#84878a"/>
+      <path d="M11-2h31" stroke="#c3c4c0" stroke-width="5" stroke-linecap="round"/>
+      <path d="M-14 19h26v15h-26z" fill="#ff824d"/><circle cx="-1" cy="-5" r="4" fill="#9f9f96"/>
+     </g>
+    </g>
+   </svg>
+  </div>
+  <div class="tools" hidden>
+   <button class="start" type="button"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 0 12 6 1 12Z"/></svg><span>Spin</span></button>
+   <span class="hint" id="hint">Drag to spin<span> · Silent</span></span>
+   <div class="speed" role="group" aria-label="Turntable speed">
+    <span>RPM</span>
+    <button type="button" aria-label="33 and a third RPM" aria-pressed="true">33⅓</button>
+    <button type="button" aria-label="45 RPM" aria-pressed="false">45</button>
+   </div>
+  </div>
+ </div>
+</div>
+</main>
+<script>
+(() => {
+  const vinyl = document.querySelector('.vinyl');
+  const disc = document.getElementById('disc');
+  const start = document.querySelector('.start');
+  const speeds = document.querySelectorAll('.speed button');
+  let angle = 0, rpm = 100/3, running = false, last, frame, drag;
+
+  function turn(degrees) {
+    angle = (angle + degrees) % 360;
+    disc.style.transform = 'rotate(' + angle + 'deg)';
+  }
+  function tick(now) {
+    turn(Math.max(0, now - last) * rpm * .006);
+    last = now;
+    frame = requestAnimationFrame(tick);
+  }
+  function resume() {
+    cancelAnimationFrame(frame);
+    if (running && !drag && !document.hidden) {
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+  }
+  function toggle() {
+    running = !running;
+    start.querySelector('span').textContent = running ? 'Stop' : 'Spin';
+    start.querySelector('path').setAttribute('d', running ? 'M1 1h10v10H1Z' : 'M1 0 12 6 1 12Z');
+    vinyl.setAttribute('aria-label', running ? 'Stop the record' : 'Spin the record');
+    resume();
+  }
+  speeds.forEach((button, i) => button.addEventListener('click', () => {
+    rpm = i ? 45 : 100/3;
+    speeds.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+  }));
+  start.addEventListener('click', toggle);
+  document.addEventListener('visibilitychange', resume);
+  vinyl.setAttribute('role','button');
+  vinyl.setAttribute('aria-label','Spin the record');
+  vinyl.setAttribute('aria-describedby','hint');
+  vinyl.tabIndex = 0;
+  vinyl.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      turn(e.key === 'ArrowLeft' ? -12 : 12);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!e.repeat) toggle();
+    }
+  });
+  // Follow the short arc across the ±180 degree seam. Ignore the spindle.
+  function bearing(e) {
+    const box = vinyl.getBoundingClientRect();
+    const x = e.clientX - box.left - box.width/2;
+    const y = e.clientY - box.top - box.height/2;
+    return Math.hypot(x,y) < 8 ? null : Math.atan2(y,x) * 180 / Math.PI;
+  }
+  vinyl.addEventListener('pointerdown', e => {
+    if (drag || e.button !== 0) return;
+    vinyl.setPointerCapture(e.pointerId);
+    drag = {id:e.pointerId, x:e.clientX, y:e.clientY, from:bearing(e), moved:false};
+    resume();
+  });
+  vinyl.addEventListener('pointermove', e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    if (!drag.moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y) < 4) return;
+    drag.moved = true;
+    const to = bearing(e);
+    if (to !== null && drag.from !== null) turn((to - drag.from + 540) % 360 - 180);
+    drag.from = to;
+  });
+  function release(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const tap = !drag.moved && e.type === 'pointerup';
+    drag = null;
+    if (tap) toggle();
+    else resume();
+  }
+  ['pointerup','pointercancel','lostpointercapture'].forEach(event => vinyl.addEventListener(event, release));
+  vinyl.addEventListener('click', e => { if (e.detail === 0) toggle(); });
+  document.querySelector('.tools').hidden = false;
+})();
+</script>
+</body>
+</html>
