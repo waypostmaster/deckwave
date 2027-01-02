@@ -276,6 +276,44 @@ console.log('\n── the deck facts come from DW, not from set[state.idx] ─�
 /* ── 7. no source means no signal, not a frozen one ─────────────────────── */
 console.log('\n── losing the source drops the buffers ─────────────────────────');
 {
+  const test = safe(() => {
+    const z = makeWorld({noAnalyser:true});
+    // Exercise the actual RMS, VU and peak state, with a simulated channel split.
+    const audio = { window:z.win, performance:{now:()=>1000} };
+    vm.runInNewContext(fs.readFileSync(path.join(REPO,'assets','deckwave-listen.js'),'utf8'),audio);
+    z.win.DWREGISTER = null;
+    const tone = {fftSize:16, getByteTimeDomainData(a){ a.fill(192); }};
+    const listen = z.win.DWLISTEN = {active:true,analyser:z.analyser};
+    z.dash.stereoSource = () => listen.active ? {L:tone,R:tone} :
+      z.DW.Player.analyser ? {L:z.analyser,R:tone} : null;
+    z.L.start(z.dash);
+    for (let i=0; i<60; i++) z.L.sample();
+    const hot = {...z.L.last.D.vu};
+    listen.active = false;
+    const off = z.L.sample().D;
+    const zero = ['L','R','pL','pR','pkL','pkR','pkT'].every(k=>off.vu[k]===0);
+    listen.active = true;
+    z.L.sample();
+    z.DW.Player.analyser = z.analyser;
+    listen.active = false;
+    const deck = z.L.sample().D;
+    const right = deck.stereo.rmsR > 0 && deck.stereo.rmsL === 0 &&
+      deck.vu.R > 0 && deck.vu.L === 0 && deck.vu.pkL === 0 && deck.vu.pL === 0;
+    z.analyser.context = {state:'closed'};
+    const closed = z.L.sample().D;
+    return {hot,zero,right,closed:!closed.stereo && !closed.L && !closed.R && !closed.vu.R};
+  });
+  const m = test.v || {};
+  ok('control: both real needles and peak holds moved in Listen',
+    m.hot && m.hot.L>.7 && m.hot.R>.7 && m.hot.pkL>.7 && m.hot.pkR>.7, test.err || JSON.stringify(m.hot));
+  ok('Listen off without a deck clears needles, both peak types and hold time',
+    m.zero, test.err || 'the final reading survived disconnect');
+  ok('Listen off with a live deck immediately follows its right channel',
+    m.right, test.err || 'missed the deck handoff');
+  ok('a closed deck context cannot revive cached stereo samples',
+    m.closed, test.err || 'stale split survived kill');
+}
+{
   const before = (run(() => L.sample()) || { D: {} }).D;
   ok('control: with an analyser, D.wave and D.freq are populated arrays',
      !!(before.wave && before.wave.length === 16 && before.freq && before.freq.length === 16),
@@ -354,14 +392,10 @@ console.log('\n── paint(): the arguments and the list refresh ────�
      'drawing into a 0x0 canvas');
 }
 
-/* ── 10. the other five uncovered modules: compile only, and say so ─────── */
-console.log('\n── the five still without behavioural coverage ─────────────────');
+/* ── 10. companion modules: parse and global names ─────────────────────── */
+console.log('\n── companion modules, compile and boot names ──────────────────');
 {
-  /* check-panels sweeps assets/ for parse errors already. This is narrower and
-     louder: these five are NAMED, because naming them is the record that they
-     have a parse check and nothing else. deckwave-loop.js left this list on
-     2026-09-03; the other five are still on it — except that deckwave-cache.js
-     has had one behavioural section (11, restore()) since 2026-10-22. */
+  /* Section 7 also exercises Listen's meter state, and 11 tests cache restore. */
   const uncovered = {
     'deckwave-cache.js': 'DWCACHE',
     'deckwave-listen.js': 'DWLISTEN',
@@ -377,7 +411,7 @@ console.log('\n── the five still without behavioural coverage ────�
     try { new vm.Script(t, { filename: f }); } catch (e) { badParse.push(f + ': ' + e.message); }
     if (!new RegExp('window\\.' + g + '\\s*=').test(t)) badGlobal.push(f + ' (' + g + ')');
   }
-  ok('the five modules with no behavioural harness all COMPILE',
+  ok('the five companion modules all COMPILE',
      badParse.length === 0, 'a shipped module has a SyntaxError: ' + JSON.stringify(badParse));
   ok('...and each still hangs its documented global off window',
      badGlobal.length === 0,

@@ -23,6 +23,7 @@ let lastNow = null, prevMeta = null, prevRate = 1, lastRate = 1;
    a caller that needs (T, D) when no frame is running (DWPHONE's lock-screen
    art on a hidden page). See sample(). */
 let lastBundle = null, sampler = null;
+let vuSource = null;
 const FH = 43, fhist = new Float32Array(FH);
 let fi = 0, ff = 0, lastHit = 0;
 const hits = [];
@@ -65,8 +66,10 @@ function start(dash) {
     lastT = now;
 
     /* source: listen mode wins if active, else the deck */
-    const an = (window.DWLISTEN && window.DWLISTEN.active && window.DWLISTEN.analyser)
-             || (window.DW && window.DW.Player.analyser);
+    const source = (window.DWLISTEN && window.DWLISTEN.active && window.DWLISTEN.analyser)
+                 || (window.DW && window.DW.Player.analyser);
+    /* Player.kill() can leave an analyser attached to a closed context. */
+    const an = source && source.context?.state !== 'closed' ? source : null;
     if (an) {
       if (!wave || wave.length !== an.fftSize) {
         wave = new Uint8Array(an.fftSize);
@@ -130,7 +133,14 @@ function start(dash) {
        An AnalyserNode is a pass-through, so splitting from it is always
        available — claiming otherwise was an invented constraint. */
     let stereo = null;
-    const S = dash.stereoSource && dash.stereoSource();
+    const S = an && dash.stereoSource && dash.stereoSource();
+    /* A split belongs to one input. Clear old readings on disconnect or
+       handoff, then measure a returning deck in this very same frame. */
+    const nextSource = S ? S.L : null;
+    if (nextSource !== vuSource) {
+      if (vuSource) window.DWVU.reset();
+      vuSource = nextSource;
+    }
     if (S) {
       if (!dash._wL || dash._wL.length !== S.L.fftSize) {
         dash._wL = new Uint8Array(S.L.fftSize);
@@ -140,6 +150,8 @@ function start(dash) {
       S.R.getByteTimeDomainData(dash._wR);
       stereo = window.DWSTEREO(dash._wL, dash._wR);
       window.DWVU.feed(stereo.rmsL, stereo.rmsR, dt);   /* RAW rms — DWVU does dBFS */
+    } else {
+      dash._wL = dash._wR = null;
     }
 
     /* Seconds until the outgoing deck begins its fade, and where that sits in

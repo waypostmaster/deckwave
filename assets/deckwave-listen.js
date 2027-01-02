@@ -163,6 +163,11 @@ window.DWVU = (function () {
 
   return {
     toVU, align: ALIGN, lo: LO, hi: HI,
+    /* Forget the previous input's ballistics, including the two held dots.
+       Keep the object shared by the dashboard and the projector. */
+    reset() {
+      st.L = st.R = st.pL = st.pR = st.pkL = st.pkR = st.pkT = 0;
+    },
     /* MUST be called every frame by the render loop. Reading .state without
        feeding it gives a frozen needle that only decays — exactly the bug
        the slot refactor introduced. */

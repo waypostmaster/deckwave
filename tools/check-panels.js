@@ -82,7 +82,9 @@ global.DW = {
 global.DWNAV = { queue: null, active: null, GATE: .08, DRIFT: .35, reachable: (T, t) => Math.abs(T / t.bpm - 1) <= .08,
   history: [], stretchFor: (T, b) => Math.abs(T / b - 1) };
 global.DWREGISTER = { col: () => null, mode: { on: false }, update: () => ({ centroidHz: 0, band: '', hue: 0 }), tau: .985 };
-global.DWVU = { state: { L: .3, R: .3, pkL: .4, pkR: .4 }, feed() {} };
+const listenWindow = {};
+require('vm').runInNewContext(fs.readFileSync('assets/deckwave-listen.js','utf8'), {window:listenWindow});
+global.DWVU = { state: { L: .3, R: .3, pkL: .4, pkR: .4 }, feed() {}, toVU:listenWindow.DWVU.toVU };
 global.DWSTEREO = () => ({ rmsL: .3, rmsR: .3, width: .5, corr: .9 });
 global.DWLISTEN = { active: false, analyser: null, L: null, R: null };
 global.DWMSG = { term: () => null };
@@ -980,16 +982,26 @@ console.log('\n── the video panel (ledger 172) ─────────�
   const read = () => ({ T: nodes.npT && nodes.npT.textContent, M: nodes.npM && nodes.npM.textContent,
     labels: Object.keys(START).map(id => labels[id] && labels[id].textContent).join('/'),
     values: Object.keys(START).map(id => nodes[id] && nodes[id].textContent).join('/') });
-  let during = {}, idle = {};
+  let during = {}, idle = {}, levels = [], quiet = {};
   if (NP) try {
     global.DWLISTEN.active = true; global.DWLISTEN.source = 'line in';
     NP.update(bundle({ set: [] }), null); during = read();
+    for (const [L,R] of [[.8,0],[0,.8],[.8,.8],[0,0]]) {
+      NP.update(bundle({ set: [], vu:{L,R}, stereo:{rmsL:L,rmsR:R,width:0,corr:0} }), null);
+      levels.push(nodes.gBpm.textContent);
+    }
+    NP.update(bundle({set:[], vu:{L:0,R:0}, stereo:{rmsL:0,rmsR:.0055,width:0,corr:0}}), null);
+    quiet = read();
     global.DWLISTEN.active = false;
     NP.update(bundle({ set: [] }), null); idle = read();
   } catch (e) { err = 'THREW: ' + e.message; }
   ok('CONTROL: while listening with no set, the card relabels the grid and names the external source',
      !!NP && /external source/.test(during.M || '') && /^level\/register\/width\/phase$/.test(during.labels || ''),
      'the listen branch was never reached, so the idle checks after this would pass on untouched stubs: ' + JSON.stringify(err || during));
+  ok('Listen LEVEL averages the needles on either side and keeps centred levels intact',
+     levels.join('/') === '40%/40%/80%/0%', err || levels.join('/'));
+  ok('a quiet right channel below the meter floor is distinguished from silence',
+     /^LOW\//.test(quiet.values) && /below VU range/.test(quiet.M), err || JSON.stringify(quiet));
   ok('listen off with no set: the card says idle and its grid labels are bpm/key/stretch/energy again',
      !!NP && idle.T === 'idle' && idle.labels === 'bpm/key/stretch/energy',
      'the card reads idle under the listen-mode labels: ' + JSON.stringify(idle));
@@ -1580,6 +1592,25 @@ console.log('\n── ledger 104, the last three copies ────────
      && /const clean = DWP_clean;/.test(pan)   /* transition: both deck rows */
      && /DWP_clean\(DWP_EW\.name\[i\]\)/.test(pan),   /* energy window: handover ticks */
      'a panel is still cleaning titles its own way — and it is the copies, not the shape, that ledger 104 is about');
+}
+
+/* Read the outline that loudtime actually draws. At height 114 the graph
+   runs from y=3 to 103, so a 40% reading lands at 63 on either side. */
+{
+  const clock = global.performance.now, c = ctx(), track = {}, ys = [];
+  let t = Date.now() + 5000, path = [];
+  c.beginPath = () => { path = []; };
+  c.lineTo = (x,y) => path.push(y);
+  c.stroke = () => { if (c.lineWidth === 1.2) ys.push(path[path.length-1]); };
+  global.performance.now = () => t;
+  try {
+    for (const [L,R] of [[0,0],[.8,0],[0,.8],[.8,.8],[0,0]]) {
+      t += 110;
+      P.get('loudtime').draw(c,320,114,Tk,bundle({now:track,vu:{L,R,pL:L,pR:R}}));
+    }
+  } finally { global.performance.now = clock; }
+  ok('loudness history draws the same stereo mean as Listen LEVEL',
+     ys.join('/') === '63/63/23/103', 'outline y values: ' + ys.join('/'));
 }
 
 console.log('\n── the energy window, across a hidden-page hole ─────────────');

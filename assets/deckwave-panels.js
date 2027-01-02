@@ -1431,7 +1431,7 @@ const DWP_HIST = {
       for (let k = a; k < b && k < D.freq.length; k++) { s += D.freq[k]; n++; }
       return n ? s / n / 255 : 0; };
     this.t.push((performance.now() - this.started) / 1000);
-    this.level.push(D.vu ? D.vu.L : 0);
+    this.level.push(D.vu ? (D.vu.L + D.vu.R) / 2 : 0);
     /* PPM peak, not a second averaging meter. DWVU already runs both sets of
        ballistics every frame; taking the larger channel keeps one trace. */
     this.peak.push(D.vu ? Math.max(D.vu.pL || 0, D.vu.pR || 0) : 0);

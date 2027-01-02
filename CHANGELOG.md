@@ -4,6 +4,12 @@ Versions are recorded here and in the package filename. Earlier packages from
 the 2026-08-17 session were overwritten in place and no longer exist — this
 file begins the lineage that will be preserved.
 
+## 0.9.5 · Listen meters · 2027-01-01
+
+- Listen LEVEL and the timeline and loudness histories average both needles. A quiet input below the meter range now shows LOW on the Listen card. The scale and playback volume stay the same.
+- Stopping capture clears the needles and peak dots or returns them to the active deck.
+- [Play 0.9.4 or earlier](https://deckwave.fm/versions/).
+
 ## 0.9.4 · Listening Room · 2026-12-27
 
 - Watch [RUN IT BACK](https://deckwave.fm/?v=-s0eMpGovOE) starring Astra Bell with synchronized instruments. BY NAME is next on request.

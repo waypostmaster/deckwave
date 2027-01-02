@@ -1,6 +1,6 @@
 # Deckwave
 
-**Version 0.9.4 · Listening Room · 2026-12-27**
+**Version 0.9.5 · Listen meters · 2027-01-01**
 
 Analyse your whole local music library in the browser, build a beat-locked harmonically-mixed DJ set from it, and save the mix as data rather than audio.
 

@@ -5069,3 +5069,8 @@ inside `blendNow()` and `blendBack()`.
 - The source clock accounts for skipped intros and abutting rate ramps. Mix lanes can open a silent second window and rehearse either fade on desktop. Optional level trims affect only the rehearsal.
 - [MEASURED] 1,633 checks passed across 20 suites on the production branch with these changes. The Citywalk check read the local exclusion list outside the release. In muted Chrome both previews finished without moving the paused set. The second window followed both decks on resume and cleared on stop. Simulated player messages exercised the feature, link selection, meter clock and next button at desktop and phone widths. No live listening or physical phone test.
 - The two earlier players remain accessible under versions/.
+
+**Listen meters · 0.9.5 (2027-01-01)**
+
+- LEVEL and the history graph showed only the left channel. Both now follow the mean of the needles. The Listen card shows LOW for a signal below the meter range. Disconnecting clears peak holds and needles, including after closing the deck context.
+- [MEASURED] All 1,640 checks passed across 20 suites. In muted Chrome, generated stereo streams through both capture paths gave 35% for either isolated channel and 0% for silence. The tests substituted the stream at the picker. They do not establish the level delivered by a specific application window. Neither playback gain nor the VU scale changed.

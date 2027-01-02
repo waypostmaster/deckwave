@@ -212,13 +212,19 @@ return {
     if (!st.now && L && L.active) {
       const vu = D.vu, stereo = D.stereo;
       $('npT').textContent = 'listening · ' + String(L.source || 'input').slice(0, 42);
-      $('npM').textContent = 'external source · visuals only, no analysis'; lastMetaKey = '';
+      lastMetaKey = '';
       const cell = (id, lab, val) => { const b = $(id); if (b) b.textContent = val; gridLabel(id, lab); };
       /* The register readout is taken from the header, which the render loop
          already maintains — calling DWREGISTER.update() again here would drive
          its damping state twice per frame and make the colour twitch. */
       const kr = sr.getElementById('kReg');
-      cell('gBpm', 'level',    vu ? Math.round(vu.L * 100) + '%' : '-');
+      /* Use the same mean needle position as history and the energy window.
+         A signal below the existing VU scale is distinct from silence. */
+      const level = vu && Math.round((vu.L + vu.R) / 2 * 100);
+      const below = level === 0 && stereo && (stereo.rmsL > 0 || stereo.rmsR > 0)
+        && window.DWVU.toVU(Math.max(stereo.rmsL, stereo.rmsR)) === 0;
+      $('npM').textContent = below ? 'external source · below VU range' : 'external source · visuals only, no analysis';
+      cell('gBpm', 'level',    below ? 'LOW' : vu ? level + '%' : '-');
       cell('gKey', 'register', kr && kr.textContent !== '-' ? kr.textContent.split(' ').pop() : '-');
       cell('gStr', 'width',    stereo ? stereo.width.toFixed(2) : '-');
       cell('gEn',  'phase',    stereo ? (stereo.corr > 0 ? '+' : '') + stereo.corr.toFixed(2) : '-');
